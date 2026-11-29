@@ -3,6 +3,8 @@ package net.nosam08.filterdrop;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.api.config.Config;
 import main.walksy.lib.api.config.value.WLKeyMapping;
+import main.walksy.lib.core.gui.WalksyLibPanelScreen;
+import main.walksy.lib.core.platform.WLClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -29,6 +31,12 @@ public class FilterDropClient implements ClientModInitializer {
         "key.category.filterdrop.main"
     );
 
+    public static final WLKeyMapping OPEN_CONFIG_KEY = WLKeyMapping.create(
+        "key.filterdrop.open_config",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
+    );
+
     private static Config walksyConfig;
     private static final DropController DROP_CONTROLLER = new DropController();
 
@@ -49,6 +57,9 @@ public class FilterDropClient implements ClientModInitializer {
                     Component.literal("FilterDrop: " + (CONFIG.enabled ? "Enabled" : "Disabled"))
                 );
             }
+        }
+        while (OPEN_CONFIG_KEY.consumeClick()) {
+            WLClient.setScreen(new WalksyLibPanelScreen(WLClient.screen(), "FilterDrop").preselect(MOD_ID));
         }
         DROP_CONTROLLER.onClientTick(client, HOLD_BYPASS_KEY.isDown());
     }

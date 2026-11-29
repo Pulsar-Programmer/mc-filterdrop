@@ -68,6 +68,9 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .option(Options.ofKeybind("Hold to Bypass FilterDrop", FilterDropClient.HOLD_BYPASS_KEY)
                 .description("Hold this key to bypass FilterDrop (Left Shift by default so sneaking bypasses pickups).")
                 .build())
+            .option(Options.ofKeybind("Open FilterDrop Config", FilterDropClient.OPEN_CONFIG_KEY)
+                .description("Keybind to open the FilterDrop config menu. Unbound by default.")
+                .build())
             .build();
 
         return Config.builder()
