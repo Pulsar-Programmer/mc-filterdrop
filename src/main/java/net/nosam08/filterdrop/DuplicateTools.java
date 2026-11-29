@@ -1,0 +1,82 @@
+package net.nosam08.filterdrop;
+
+import java.util.Set;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.nosam08.filterdrop.config.DuplicateToolMode;
+
+/**
+ * Decides whether an item counts as a "tool" for duplicate detection and whether two stacks are
+ * duplicates of each other under a given {@link DuplicateToolMode}.
+ */
+public final class DuplicateTools {
+    private static final Set<TagKey<Item>> TOOL_TAGS = Set.of(
+        ItemTags.PICKAXES,
+        ItemTags.AXES,
+        ItemTags.SHOVELS,
+        ItemTags.HOES
+    );
+
+    private static final Set<Item> TOOL_ITEMS = Set.of(
+        Items.SHEARS,
+        Items.FLINT_AND_STEEL,
+        Items.FISHING_ROD,
+        Items.BRUSH
+    );
+
+    private static final Set<TagKey<Item>> WEAPON_TAGS = Set.of(
+        ItemTags.SWORDS
+    );
+
+    private static final Set<Item> WEAPON_ITEMS = Set.of(
+        Items.BOW,
+        Items.CROSSBOW,
+        Items.TRIDENT,
+        Items.MACE
+    );
+
+    private DuplicateTools() {
+    }
+
+    public static boolean isTool(ItemStack stack, boolean includeWeapons) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (TOOL_ITEMS.contains(stack.getItem()) || hasAnyTag(stack, TOOL_TAGS)) {
+            return true;
+        }
+        return includeWeapons && (WEAPON_ITEMS.contains(stack.getItem()) || hasAnyTag(stack, WEAPON_TAGS));
+    }
+
+    public static boolean isDuplicate(ItemStack a, ItemStack b, DuplicateToolMode mode) {
+        if (a.isEmpty() || b.isEmpty() || a.getItem() != b.getItem()) {
+            return false;
+        }
+        return switch (mode) {
+            case OFF -> false;
+            case SAME_ITEM -> true;
+            case IDENTICAL -> ItemStack.isSameItemSameComponents(normalize(a), normalize(b));
+        };
+    }
+
+    /** Strips wear-related components so a used copy still matches a fresh one. */
+    private static ItemStack normalize(ItemStack stack) {
+        ItemStack copy = stack.copyWithCount(1);
+        copy.remove(DataComponents.DAMAGE);
+        copy.remove(DataComponents.REPAIR_COST);
+        return copy;
+    }
+
+    private static boolean hasAnyTag(ItemStack stack, Set<TagKey<Item>> tags) {
+        for (TagKey<Item> tag : tags) {
+            if (stack.is(tag)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

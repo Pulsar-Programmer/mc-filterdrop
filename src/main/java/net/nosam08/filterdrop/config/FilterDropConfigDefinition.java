@@ -46,6 +46,42 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 .build())
             .build();
 
+        final OptionGroup duplicatesGroup = OptionGroup.builder("Duplicate Tools")
+            .option(Options.ofEnum("Duplicate Tool Handling",
+                () -> cfg.duplicateToolMode, def.duplicateToolMode, v -> cfg.duplicateToolMode = v, DuplicateToolMode.class)
+                .description("Drops a newly picked up tool you already carry. OFF never does. IDENTICAL drops exact copies (same item, enchantments, name, and custom data, e.g. a second Smelter Pick; durability is ignored). SAME_ITEM drops any second tool of the same item type, e.g. a second iron pickaxe even if enchanted differently. Applies in both filter modes.")
+                .build())
+            .option(Options.ofBoolean("Include Weapons",
+                () -> cfg.duplicateIncludeWeapons, def.duplicateIncludeWeapons, v -> cfg.duplicateIncludeWeapons = v)
+                .description("Also treat swords, bows, crossbows, tridents, and maces as tools for duplicate detection. Pickaxes, axes, shovels, hoes, shears, flint and steel, fishing rods, and brushes always count.")
+                .build())
+            .build();
+
+        final OptionGroup delaysGroup = OptionGroup.builder("Per-Item Delays")
+            .option(Options.ofPageList("Per-Item Drop Delays",
+                () -> cfg.itemDelayEntries, new ArrayList<>(def.itemDelayEntries), v -> cfg.itemDelayEntries = new ArrayList<>(v))
+                .entries(FilterEntries.INSTANCE)
+                .noSpaces()
+                .options(entry -> List.of(
+                    Options.ofNumber("Drop Delay (s)",
+                        () -> cfg.itemDelaySeconds.getOrDefault(entry, cfg.pickupDelaySeconds),
+                        def.pickupDelaySeconds,
+                        v -> cfg.itemDelaySeconds.put(entry, v))
+                        .range(0.0, 30.0, 0.1)
+                        .description("How long (in seconds) after picking up/detecting this item before it is dropped. Overrides Pickup Drop Delay for this entry. 0 = instant.")
+                        .build()
+                ))
+                .onRemoved(entry -> cfg.itemDelaySeconds.remove(entry))
+                .onRenamed((from, to) -> {
+                    Double seconds = cfg.itemDelaySeconds.remove(from);
+                    if (seconds != null) {
+                        cfg.itemDelaySeconds.put(to, seconds);
+                    }
+                })
+                .description("Give specific items or tags their own pickup drop delay. Add an item (e.g. minecraft:cobblestone) or tag (e.g. #minecraft:flowers), then open its page to set the delay. Exact items take priority over tags; anything not listed uses Pickup Drop Delay.")
+                .build())
+            .build();
+
         final OptionGroup listGroup = OptionGroup.builder("Filter List")
             .option(Options.ofSelectionList("Filtered Items & Tags",
                 () -> cfg.filterList, new ArrayList<>(def.filterList), v -> cfg.filterList = new ArrayList<>(v),
@@ -75,8 +111,9 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
 
         return Config.builder()
             .path(PathUtils.ofConfigDir("filterdrop"))
-            .category(Category.builder("General").group(general).build())
+            .category(Category.builder("General").group(general).group(duplicatesGroup).build())
             .category(Category.builder("Filter List").group(listGroup).build())
+            .category(Category.builder("Delays").group(delaysGroup).build())
             .category(Category.builder("Keybinds").group(keybindsGroup).build())
             .build();
     }
