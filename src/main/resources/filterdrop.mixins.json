@@ -3,7 +3,8 @@
   "package": "net.nosam08.filterdrop.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "ClientPacketListenerMixin"
+    "ClientPacketListenerMixin",
+    "InventoryScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

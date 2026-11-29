@@ -80,6 +80,10 @@ public class FilterDropClient implements ClientModInitializer {
         DROP_CONTROLLER.onItemPickedUp(client.player, stack, amount, bypassHeld);
     }
 
+    public static void filterInventory(Minecraft client) {
+        DROP_CONTROLLER.filterInventory(client);
+    }
+
     public static Config getConfig() {
         return walksyConfig;
     }
