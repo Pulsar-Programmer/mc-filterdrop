@@ -2,5 +2,6 @@
   "key.category.filterdrop.main": "FilterDrop",
   "key.filterdrop.toggle": "Toggle FilterDrop",
   "key.filterdrop.hold_bypass": "Hold to Bypass FilterDrop",
+  "key.filterdrop.hold_priority": "Hold to Use Priority List",
   "key.filterdrop.open_config": "Open FilterDrop Config"
 }

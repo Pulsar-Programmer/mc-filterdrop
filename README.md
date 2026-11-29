@@ -14,9 +14,10 @@ A client-side Fabric mod for Minecraft 26.3 that automatically drops filtered it
   - **Pickup Drop Delay (s)**: How long after picking up/detecting an item before it is dropped (default `0.0s` — instant)
   - **Between Drops Delay (s)**: How long after dropping an item before the next item is dropped (default `0.0s` — instant)
   - **Per-Item Drop Delays**: Override the pickup drop delay for specific items or tags (exact items take priority over tags)
-- **Duplicate Tool Handling**: Drop newly picked up tools you already have (e.g. a second Smelter Pick)
-  - `OFF` (default), `IDENTICAL` (same item, enchantments, name, and custom data; durability ignored), or `SAME_ITEM` (any second tool of the same type)
-  - Covers pickaxes, axes, shovels, hoes, shears, flint and steel, fishing rods, and brushes; optionally weapons too
+- **Duplicate Handling** drops extra copies of tools and optionally weapons. With Only Drop Picked Up Items off, it also checks items already in your inventory.
+  - Set any item to `OFF`, `IDENTICAL` (matches item data and ignores durability and anvil cost), or `SAME_ITEM` (matches the base item type).
+- **Priority List** has its own blacklist or whitelist and takes over while its assigned key is held. Enable it and bind a key in the Priority List tab.
+- **Advanced** has optional settings to drop only the newly picked up amount when it joins an existing stack. Automatic drops also work while the player inventory is open.
 
 ## Dependencies
 

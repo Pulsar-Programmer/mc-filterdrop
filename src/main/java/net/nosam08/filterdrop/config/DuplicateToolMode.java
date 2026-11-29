@@ -1,13 +1,10 @@
 package net.nosam08.filterdrop.config;
 
 public enum DuplicateToolMode {
-    /** Never drop tools just because they are duplicates. */
+    /** Keep items under the duplicate rule. */
     OFF,
-    /**
-     * Drop a newly picked up tool when you already carry an identical one: same item, enchantments,
-     * name, and custom data (e.g. a second Smelter Pick). Durability and anvil cost are ignored.
-     */
+    /** Match item type and components, ignoring durability and anvil repair cost. */
     IDENTICAL,
-    /** Drop a newly picked up tool when you already carry any tool of the same item type. */
+    /** Match only the base item type. */
     SAME_ITEM
 }

@@ -89,6 +89,16 @@ public class FilterDropConfig {
     /** When true, holding the Hold-to-Bypass key only ignores newly picked up items. */
     public boolean bypassOnlyNewPickups = false;
 
+    public boolean preserveExistingStack = false;
+
+    public boolean dropMergedDuplicates = false;
+
+    public boolean priorityEnabled = false;
+
+    public FilterMode priorityMode = FilterMode.BLACKLIST;
+
+    public List<String> priorityList = new ArrayList<>();
+
     /** Whether the list acts as a blacklist (drop listed) or whitelist (keep listed, drop others). */
     public FilterMode filterMode = FilterMode.BLACKLIST;
 
@@ -101,11 +111,15 @@ public class FilterDropConfig {
     /** Item IDs (e.g. minecraft:dirt), item tags (e.g. #minecraft:flowers), and special entries. */
     public List<String> filterList = new ArrayList<>();
 
-    /** How newly picked up tools that duplicate one already in the inventory are handled. */
+    /** Default duplicate handling for tools and optionally weapons. */
     public DuplicateToolMode duplicateToolMode = DuplicateToolMode.OFF;
 
     /** When true, swords, bows, crossbows, tridents, and maces also count for duplicate detection. */
     public boolean duplicateIncludeWeapons = false;
+
+    public List<String> duplicateItemEntries = new ArrayList<>();
+
+    public Map<String, DuplicateToolMode> duplicateItemModes = new HashMap<>();
 
     /** Items / tags that override {@link #pickupDelaySeconds} (one config page per entry). */
     public List<String> itemDelayEntries = new ArrayList<>();
