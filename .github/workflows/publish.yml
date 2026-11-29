@@ -56,7 +56,10 @@ jobs:
 
       # Sync the Modrinth project description (body) from README.md so the
       # project page stays current with every release.
+      # Skipped on this branch: main (the latest Minecraft version) owns the
+      # shared project description, so the two release runs don't overwrite it.
       - name: Sync Modrinth description from README
+        if: false
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: |
