@@ -41,10 +41,9 @@ jobs:
       - name: Publish
         uses: Kir-Antipov/mc-publish@v3.3
         with:
-          # TODO: Replace with your Modrinth slug/ID and CurseForge project ID once created
-          modrinth-id: TODO_MODRINTH_ID
+          modrinth-id: VHjNPtaC
           modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
-          curseforge-id: TODO_CURSEFORGE_ID
+          curseforge-id: 1840297
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           files: build/libs/!(*-sources).jar
@@ -63,7 +62,7 @@ jobs:
         run: |
           jq -Rs '{body: .}' README.md > body.json
           curl -sS --fail-with-body \
-            -X PATCH "https://api.modrinth.com/v2/project/TODO_MODRINTH_ID" \
+            -X PATCH "https://api.modrinth.com/v2/project/VHjNPtaC" \
             -H "Authorization: $MODRINTH_TOKEN" \
             -H "Content-Type: application/json" \
             --data @body.json
