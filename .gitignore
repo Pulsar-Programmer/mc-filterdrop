@@ -6,4 +6,5 @@
 /bin
 /.tooling
 /.editorconfig
+/assets/gallery
 .DS_Store
