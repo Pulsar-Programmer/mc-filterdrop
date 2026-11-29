@@ -1,17 +1,14 @@
 package net.nosam08.filterdrop;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import main.walksy.lib.core.config.impl.LocalConfig;
+import main.walksy.lib.api.config.Config;
+import main.walksy.lib.api.config.value.WLKeyMapping;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.nosam08.filterdrop.config.FilterDropConfig;
-import net.nosam08.filterdrop.config.FilterDropWalksyApi;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -20,31 +17,23 @@ public class FilterDropClient implements ClientModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
     public static final FilterDropConfig CONFIG = new FilterDropConfig();
 
-    private static final KeyMapping.Category KEY_CATEGORY = KeyMapping.Category.register(
-        Identifier.fromNamespaceAndPath(MOD_ID, "main")
+    public static final WLKeyMapping TOGGLE_KEY = WLKeyMapping.create(
+        "key.filterdrop.toggle",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
     );
 
-    public static final KeyMapping TOGGLE_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-        "key.filterdrop.toggle",
-        InputConstants.Type.KEYSYM,
-        InputConstants.UNKNOWN.getValue(),
-        KEY_CATEGORY
-    ));
-
-    public static final KeyMapping HOLD_BYPASS_KEY = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+    public static final WLKeyMapping HOLD_BYPASS_KEY = WLKeyMapping.create(
         "key.filterdrop.hold_bypass",
-        InputConstants.Type.KEYSYM,
         InputConstants.KEY_LSHIFT,
-        KEY_CATEGORY
-    ));
+        "key.category.filterdrop.main"
+    );
 
-    private static LocalConfig walksyConfig;
+    private static Config walksyConfig;
     private static final DropController DROP_CONTROLLER = new DropController();
 
     @Override
     public void onInitializeClient() {
-        LocalConfig config = new FilterDropWalksyApi().getConfig();
-        config.load();
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
         LOGGER.info("FilterDrop initialized.");
     }
@@ -53,7 +42,7 @@ public class FilterDropClient implements ClientModInitializer {
         while (TOGGLE_KEY.consumeClick()) {
             CONFIG.enabled = !CONFIG.enabled;
             if (walksyConfig != null) {
-                walksyConfig.save();
+                walksyConfig.saveAndNotify();
             }
             if (client.player != null) {
                 client.player.displayClientMessage(
@@ -69,11 +58,11 @@ public class FilterDropClient implements ClientModInitializer {
         DROP_CONTROLLER.onItemPickedUp(item);
     }
 
-    public static LocalConfig getConfig() {
+    public static Config getConfig() {
         return walksyConfig;
     }
 
-    public static void setConfig(LocalConfig config) {
+    public static void setConfig(Config config) {
         walksyConfig = config;
     }
 }

@@ -1,15 +1,19 @@
 package net.nosam08.filterdrop.config;
 
 import main.walksy.lib.api.WalksyLibApi;
-import main.walksy.lib.core.config.impl.LocalConfig;
+import main.walksy.lib.api.config.Config;
 import net.nosam08.filterdrop.FilterDropClient;
 
 public class FilterDropWalksyApi implements WalksyLibApi {
-    private static final FilterDropConfigDefinition DEFINITION = new FilterDropConfigDefinition();
 
     @Override
-    public LocalConfig getConfig() {
-        LocalConfig config = DEFINITION.getOrCreateConfig();
+    public Config define() {
+        return new FilterDropConfigDefinition().define();
+    }
+
+    @Override
+    public Config getConfig() {
+        Config config = getOrCreateConfig();
         FilterDropClient.setConfig(config);
         return config;
     }
