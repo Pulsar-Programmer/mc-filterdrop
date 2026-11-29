@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
@@ -151,11 +151,11 @@ public final class DropController {
                 continue;
             }
 
-            client.gameMode.handleContainerInput(
+            client.gameMode.handleInventoryMouseClick(
                 player.inventoryMenu.containerId,
                 slotId,
                 1, // 1 = throw entire stack (Ctrl+Q)
-                ContainerInput.THROW,
+                ClickType.THROW,
                 player
             );
             trackedSlots.remove(slotId);

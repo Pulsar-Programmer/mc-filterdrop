@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version '1.18.3'
+	id 'net.fabricmc.fabric-loom-remap' version '1.18.3'
 	id 'maven-publish'
 }
 
@@ -25,17 +25,18 @@ configurations.all {
 
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
 	// WalksyLib — builder-based config library that supplies the Mod Menu config screen.
-	implementation("maven.modrinth:walksylib:${project.walksylib_version}") {
+	modImplementation("maven.modrinth:walksylib:${project.walksylib_version}") {
 		exclude(group: "net.fabricmc.fabric-api")
 	}
 
 	// Mod Menu
-	api "com.terraformersmc:modmenu:${project.mod_menu}"
+	modApi "com.terraformersmc:modmenu:${project.mod_menu}"
 }
 
 processResources {
@@ -61,7 +62,7 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 25
+	it.options.release = 21
 }
 
 java {

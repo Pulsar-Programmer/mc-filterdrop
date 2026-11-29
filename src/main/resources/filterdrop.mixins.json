@@ -1,7 +1,7 @@
 {
   "required": true,
   "package": "net.nosam08.filterdrop.mixin",
-  "compatibilityLevel": "JAVA_25",
+  "compatibilityLevel": "JAVA_21",
   "client": [
     "ClientPacketListenerMixin"
   ],

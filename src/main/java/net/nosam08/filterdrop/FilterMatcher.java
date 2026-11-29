@@ -76,7 +76,7 @@ public final class FilterMatcher {
             return true;
         }
         for (TagKey<Item> tag : tagKeys) {
-            if (stack.typeHolder().is(tag)) {
+            if (stack.is(tag)) {
                 return true;
             }
         }
