@@ -1,7 +1,9 @@
 package net.nosam08.filterdrop.config;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class FilterDropConfig {
     public static final String HOPLITE_LEGENDARY_ENTRY = "filterdrop:hoplite_legendary";
@@ -98,4 +100,16 @@ public class FilterDropConfig {
 
     /** Item IDs (e.g. minecraft:dirt), item tags (e.g. #minecraft:flowers), and special entries. */
     public List<String> filterList = new ArrayList<>();
+
+    /** How newly picked up tools that duplicate one already in the inventory are handled. */
+    public DuplicateToolMode duplicateToolMode = DuplicateToolMode.OFF;
+
+    /** When true, swords, bows, crossbows, tridents, and maces also count for duplicate detection. */
+    public boolean duplicateIncludeWeapons = false;
+
+    /** Items / tags that override {@link #pickupDelaySeconds} (one config page per entry). */
+    public List<String> itemDelayEntries = new ArrayList<>();
+
+    /** Per-entry pickup drop delay in seconds, keyed by the entry in {@link #itemDelayEntries}. */
+    public Map<String, Double> itemDelaySeconds = new HashMap<>();
 }
