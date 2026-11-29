@@ -1,223 +1,278 @@
 package net.nosam08.filterdrop;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.nosam08.filterdrop.config.DuplicateToolMode;
 import net.nosam08.filterdrop.config.FilterDropConfig;
+import net.nosam08.filterdrop.config.FilterMode;
 
-/**
- * Watches the local player's inventory each client tick and drops matching items (and, optionally,
- * duplicate tools) after the configured per-item or global pickup delay and between-drops cooldown.
- */
+/** Tracks ground pickups and drops items from the player's inventory after configured delays. */
 public final class DropController {
     private static final long PICKUP_WINDOW_NANOS = 500_000_000L;
 
-    private record TrackedSlot(Item item, long detectedAtNanos, boolean duplicate) {
+    private static final class Pickup {
+        final ItemStack stack;
+        final long detectedAt = System.nanoTime();
+        int remaining;
+
+        Pickup(ItemStack stack, int amount) {
+            this.stack = stack.copyWithCount(1);
+            this.remaining = amount;
+        }
     }
 
-    private record SlotSnapshot(Item item, int count) {
+    private static final class SlotState {
+        ItemStack stack = ItemStack.EMPTY;
+        int pickedUp;
+        boolean mergedPickup;
+        int queuedCount;
+        long queuedAt;
     }
 
     private final FilterMatcher matcher = new FilterMatcher();
     private final ItemDelays itemDelays = new ItemDelays();
-    private final Map<Integer, TrackedSlot> trackedSlots = new HashMap<>();
-    private final Map<Integer, SlotSnapshot> lastKnownSlots = new HashMap<>();
-    private final Map<Item, Long> recentPickups = new HashMap<>();
-    private boolean hasSnapshot = false;
-    private long lastDropNanos = 0L;
+    private final SlotState[] slots = new SlotState[InventoryMenu.SHIELD_SLOT + 1];
+    private final List<Pickup> recentPickups = new ArrayList<>();
+    private LocalPlayer trackedPlayer;
+    private long lastDropNanos;
 
-    /**
-     * Records an item pickup observed from a {@code ClientboundTakeItemEntityPacket} when the mod
-     * is currently active (enabled and not bypassed).
-     */
-    public void onItemPickedUp(Item item) {
-        FilterDropConfig cfg = FilterDropClient.CONFIG;
-        if (!cfg.enabled || FilterDropClient.HOLD_BYPASS_KEY.isDown() || !cfg.onlyDropPickedUp) {
+    public void onItemPickedUp(LocalPlayer player, ItemStack stack, int amount, boolean bypassHeld) {
+        if (!FilterDropClient.CONFIG.enabled || bypassHeld || amount <= 0 || player == null
+            || !canTrack(player) || player.containerMenu != player.inventoryMenu) {
             return;
         }
-        recentPickups.put(item, System.nanoTime());
+        ensureSnapshot(player);
+        recentPickups.add(new Pickup(stack, amount));
     }
 
-    public void onClientTick(Minecraft client, boolean bypassHeld) {
+    public void onClientTick(Minecraft client, boolean priorityHeld, boolean bypassHeld) {
         FilterDropConfig cfg = FilterDropClient.CONFIG;
         LocalPlayer player = client.player;
-        if (player == null || client.gameMode == null || client.level == null) {
-            resetAll();
-            return;
-        }
-
-        if (!cfg.enabled || player.isCreative()) {
-            trackedSlots.clear();
+        if (client.gameMode == null || client.level == null || player == null) {
+            trackedPlayer = null;
             recentPickups.clear();
-            snapshotInventory(player);
             return;
         }
 
-        if (bypassHeld && !cfg.bypassOnlyNewPickups) {
-            trackedSlots.clear();
-            recentPickups.clear();
-            snapshotInventory(player);
-            return;
-        }
-
-        // Only interact with the player's inventory when no external container screen is open.
-        if (player.containerMenu != player.inventoryMenu) {
-            recentPickups.clear();
-            snapshotInventory(player);
-            return;
-        }
-
+        ensureSnapshot(player);
         long now = System.nanoTime();
-        if (bypassHeld) {
+        boolean cancelDrops = !canTrack(player) || !cfg.enabled || (bypassHeld && !cfg.bypassOnlyNewPickups);
+        boolean active = !cancelDrops && player.containerMenu == player.inventoryMenu;
+        if (!active || bypassHeld) {
             recentPickups.clear();
         } else {
-            recentPickups.entrySet().removeIf(entry -> (now - entry.getValue()) > PICKUP_WINDOW_NANOS);
+            recentPickups.removeIf(pickup -> now - pickup.detectedAt > PICKUP_WINDOW_NANOS);
         }
-        matcher.updateIfNeeded(cfg.filterList);
-
-        if (!hasSnapshot) {
-            snapshotInventory(player);
-            if (cfg.onlyDropPickedUp) {
-                return;
+        for (int slotId = InventoryMenu.INV_SLOT_START; slotId <= InventoryMenu.SHIELD_SLOT; slotId++) {
+            updateSlot(slotId, player.inventoryMenu.getSlot(slotId).getItem());
+            if (cancelDrops) {
+                slots[slotId].pickedUp = 0;
+                slots[slotId].queuedCount = 0;
             }
         }
+        if (!active) {
+            return;
+        }
+        recentPickups.removeIf(pickup -> pickup.remaining == 0);
 
-        scanInventory(player, cfg, now, bypassHeld);
+        matcher.updateIfNeeded(priorityHeld ? cfg.priorityList : cfg.filterList);
+        FilterMode mode = priorityHeld ? cfg.priorityMode : cfg.filterMode;
+        queueDrops(cfg, mode, now, bypassHeld);
         dropReadySlots(client, player, cfg, now);
     }
 
-    private void scanInventory(LocalPlayer player, FilterDropConfig cfg, long now, boolean bypassHeld) {
-        for (int slotId = InventoryMenu.INV_SLOT_START; slotId < InventoryMenu.USE_ROW_SLOT_END; slotId++) {
-            Slot slot = player.inventoryMenu.getSlot(slotId);
-            ItemStack stack = slot.getItem();
+    private static boolean canTrack(LocalPlayer player) {
+        return !player.isCreative() && !player.isSpectator() && !player.isDeadOrDying();
+    }
 
-            SlotSnapshot prev = lastKnownSlots.get(slotId);
-            boolean slotIncreased = !stack.isEmpty()
-                && (prev == null || prev.item() != stack.getItem() || stack.getCount() > prev.count());
-            lastKnownSlots.put(slotId, stack.isEmpty() ? null : new SlotSnapshot(stack.getItem(), stack.getCount()));
-
-            if (stack.isEmpty()) {
-                trackedSlots.remove(slotId);
-                continue;
-            }
-
-            boolean filterMatch = matcher.shouldDrop(stack, cfg.filterMode);
-            TrackedSlot existing = trackedSlots.get(slotId);
-            if (existing != null) {
-                // Duplicate entries are re-validated right before dropping.
-                if (existing.item() == stack.getItem() && (filterMatch || existing.duplicate())) {
-                    continue;
-                }
-                trackedSlots.remove(slotId);
-            }
-
-            if (bypassHeld) {
-                // In bypassOnlyNewPickups mode, keep already-tracked slots but do not track new ones.
-                continue;
-            }
-
-            boolean newlyPickedUp = slotIncreased
-                && (!cfg.onlyDropPickedUp || recentPickups.containsKey(stack.getItem()));
-
-            if (filterMatch && (!cfg.onlyDropPickedUp || newlyPickedUp)) {
-                trackedSlots.put(slotId, new TrackedSlot(stack.getItem(), now, false));
-            } else if (newlyPickedUp && isDuplicateTool(player, cfg, slotId, stack)) {
-                trackedSlots.put(slotId, new TrackedSlot(stack.getItem(), now, true));
-            }
+    private void ensureSnapshot(LocalPlayer player) {
+        if (trackedPlayer == player) {
+            return;
+        }
+        trackedPlayer = player;
+        lastDropNanos = 0;
+        recentPickups.clear();
+        for (int slotId = InventoryMenu.INV_SLOT_START; slotId <= InventoryMenu.SHIELD_SLOT; slotId++) {
+            SlotState state = new SlotState();
+            state.stack = player.inventoryMenu.getSlot(slotId).getItem().copy();
+            slots[slotId] = state;
         }
     }
 
-    private void dropReadySlots(Minecraft client, LocalPlayer player, FilterDropConfig cfg, long now) {
-        long dropCooldownNanos = toNanos(cfg.dropCooldownSeconds);
-
-        if (dropCooldownNanos > 0L && (now - lastDropNanos) < dropCooldownNanos) {
+    private void updateSlot(int slotId, ItemStack stack) {
+        SlotState state = slots[slotId];
+        if (ItemStack.matches(stack, state.stack)) {
             return;
         }
 
-        itemDelays.updateIfNeeded(cfg.itemDelayEntries, cfg.itemDelaySeconds);
+        int previousCount = 0;
+        if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, state.stack)) {
+            previousCount = state.stack.getCount();
+        } else {
+            state = new SlotState();
+            slots[slotId] = state;
+        }
 
-        for (int slotId = InventoryMenu.INV_SLOT_START; slotId < InventoryMenu.USE_ROW_SLOT_END; slotId++) {
-            TrackedSlot tracked = trackedSlots.get(slotId);
-            if (tracked == null) {
-                continue;
+        int increase = stack.getCount() - previousCount;
+        if (increase > 0) {
+            int added = consumePickup(stack, increase);
+            if (added > 0 || state.pickedUp > 0) {
+                state.mergedPickup |= previousCount > state.pickedUp || added < increase;
+                state.pickedUp += added;
             }
+        } else {
+            // Treat any removals we did not initiate as removing pending pickups first.
+            state.pickedUp = Math.max(0, state.pickedUp + increase);
+            state.queuedCount = Math.min(state.queuedCount, stack.getCount());
+        }
+        state.stack = stack.copy();
+    }
 
-            Slot slot = player.inventoryMenu.getSlot(slotId);
-            ItemStack stack = slot.getItem();
-            boolean stillValid = !stack.isEmpty() && stack.getItem() == tracked.item() && (tracked.duplicate()
-                ? isDuplicateTool(player, cfg, slotId, stack)
-                : matcher.shouldDrop(stack, cfg.filterMode));
-            if (!stillValid) {
-                trackedSlots.remove(slotId);
-                continue;
+    private int consumePickup(ItemStack stack, int increase) {
+        int remaining = increase;
+        for (Pickup pickup : recentPickups) {
+            if (ItemStack.isSameItemSameComponents(stack, pickup.stack)) {
+                int used = Math.min(remaining, pickup.remaining);
+                pickup.remaining -= used;
+                remaining -= used;
+                if (remaining == 0) {
+                    break;
+                }
             }
+        }
+        return increase - remaining;
+    }
 
-            long delayNanos = toNanos(itemDelays.delaySeconds(stack, cfg.pickupDelaySeconds));
-            if ((now - tracked.detectedAtNanos()) < delayNanos) {
-                continue;
+    private void queueDrops(FilterDropConfig cfg, FilterMode mode, long now, boolean bypassHeld) {
+        int[] dropCounts = new int[slots.length];
+
+        // Check the filter first so a stack slated to disappear cannot serve as the copy we keep.
+        for (int id = InventoryMenu.INV_SLOT_START; id <= InventoryMenu.SHIELD_SLOT; id++) {
+            SlotState state = slots[id];
+            if (eligible(id, cfg) && matcher.shouldDrop(state.stack, mode)) {
+                dropCounts[id] = cfg.preserveExistingStack && state.mergedPickup
+                    ? state.pickedUp : state.stack.getCount();
             }
+        }
 
-            client.gameMode.handleInventoryMouseClick(
-                player.inventoryMenu.containerId,
-                slotId,
-                1, // 1 = throw entire stack (Ctrl+Q)
-                ClickType.THROW,
-                player
-            );
-            trackedSlots.remove(slotId);
-            ItemStack after = slot.getItem();
-            lastKnownSlots.put(slotId, after.isEmpty() ? null : new SlotSnapshot(after.getItem(), after.getCount()));
-            lastDropNanos = now;
+        // Prefer existing copies over pickups, then equipped slots over storage slots.
+        for (int id = InventoryMenu.INV_SLOT_START; id <= InventoryMenu.SHIELD_SLOT; id++) {
+            SlotState state = slots[id];
+            if (dropCounts[id] == 0 && eligible(id, cfg) && !state.stack.isEmpty()) {
+                DuplicateToolMode duplicateMode = DuplicateTools.modeFor(state.stack, cfg);
+                if (duplicateMode != DuplicateToolMode.OFF) {
+                    if (state.mergedPickup) {
+                        if (cfg.dropMergedDuplicates) {
+                            dropCounts[id] = state.pickedUp;
+                        }
+                    } else if (hasKeptCopy(id, duplicateMode, dropCounts)) {
+                        dropCounts[id] = state.stack.getCount();
+                    }
+                }
+            }
+            if (bypassHeld) {
+                dropCounts[id] = Math.min(dropCounts[id], state.queuedCount);
+            }
+        }
 
-            if (dropCooldownNanos > 0L) {
-                break;
+        for (int id = InventoryMenu.INV_SLOT_START; id <= InventoryMenu.SHIELD_SLOT; id++) {
+            SlotState state = slots[id];
+            if (state.queuedCount == 0 && dropCounts[id] > 0) {
+                state.queuedAt = now;
+            }
+            state.queuedCount = dropCounts[id];
+            if (state.queuedCount == 0) {
+                state.pickedUp = 0;
             }
         }
     }
 
-    /**
-     * Returns true when {@code stack} (in {@code slotId}) is a tool and another slot already holds a
-     * duplicate that is being kept, i.e. it is not itself queued to be dropped.
-     */
-    private boolean isDuplicateTool(LocalPlayer player, FilterDropConfig cfg, int slotId, ItemStack stack) {
-        if (cfg.duplicateToolMode == DuplicateToolMode.OFF || !DuplicateTools.isTool(stack, cfg.duplicateIncludeWeapons)) {
-            return false;
-        }
+    private boolean eligible(int id, FilterDropConfig cfg) {
+        return slots[id].pickedUp > 0 || (!cfg.onlyDropPickedUp && id != InventoryMenu.SHIELD_SLOT);
+    }
+
+    private boolean hasKeptCopy(int id, DuplicateToolMode mode, int[] dropCounts) {
+        SlotState target = slots[id];
+        boolean targetHasOldItems = target.stack.getCount() > target.pickedUp;
         for (int otherId = InventoryMenu.INV_SLOT_START; otherId <= InventoryMenu.SHIELD_SLOT; otherId++) {
-            if (otherId == slotId || trackedSlots.containsKey(otherId)) {
+            SlotState other = slots[otherId];
+            if (otherId == id || other.stack.getCount() <= dropCounts[otherId]) {
                 continue;
             }
-            ItemStack other = player.inventoryMenu.getSlot(otherId).getItem();
-            if (DuplicateTools.isDuplicate(stack, other, cfg.duplicateToolMode)) {
+            boolean otherHasOldItems = other.stack.getCount() > other.pickedUp;
+            boolean preferOther = otherHasOldItems != targetHasOldItems ? otherHasOldItems
+                : retentionOrder(otherId) < retentionOrder(id);
+            if (preferOther && DuplicateTools.isDuplicate(target.stack, other.stack, mode)) {
                 return true;
             }
         }
         return false;
     }
 
+    private static int retentionOrder(int id) {
+        if (id == InventoryMenu.SHIELD_SLOT) {
+            return 0;
+        }
+        if (InventoryMenu.isHotbarSlot(id)) {
+            return id - InventoryMenu.USE_ROW_SLOT_START + 1;
+        }
+        return id + InventoryMenu.USE_ROW_SLOT_END - InventoryMenu.USE_ROW_SLOT_START;
+    }
+
+    private void dropReadySlots(Minecraft client, LocalPlayer player, FilterDropConfig cfg, long now) {
+        // Vanilla's slot throw action requires an empty cursor, including on the inventory screen.
+        if (!player.inventoryMenu.getCarried().isEmpty() || !player.canDropItems()) {
+            return;
+        }
+        long cooldown = toNanos(cfg.dropCooldownSeconds);
+        if (cooldown > 0 && now - lastDropNanos < cooldown) {
+            return;
+        }
+
+        itemDelays.updateIfNeeded(cfg.itemDelayEntries, cfg.itemDelaySeconds);
+        for (int id = InventoryMenu.INV_SLOT_START; id <= InventoryMenu.SHIELD_SLOT; id++) {
+            SlotState state = slots[id];
+            if (state.queuedCount == 0) {
+                continue;
+            }
+            long delay = toNanos(itemDelays.delaySeconds(state.stack, cfg.pickupDelaySeconds));
+            if (now - state.queuedAt < delay) {
+                continue;
+            }
+
+            Slot slot = player.inventoryMenu.getSlot(id);
+            int before = slot.getItem().getCount();
+            int queuedCount = state.queuedCount;
+            boolean wholeStack = queuedCount == before;
+            int clicks = wholeStack ? 1 : queuedCount;
+            for (int click = 0; click < clicks; click++) {
+                int count = slot.getItem().getCount();
+                client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, id,
+                    wholeStack ? 1 : 0, ClickType.THROW, player);
+                if (slot.getItem().getCount() >= count) {
+                    break;
+                }
+            }
+
+            int dropped = before - slot.getItem().getCount();
+            if (dropped > 0) {
+                updateSlot(id, slot.getItem());
+                slots[id].queuedCount = Math.max(0, queuedCount - dropped);
+                lastDropNanos = now;
+                if (cooldown > 0) {
+                    break;
+                }
+            }
+        }
+    }
+
     private static long toNanos(double seconds) {
         return Math.max(0L, (long) (seconds * 1_000_000_000.0));
-    }
-
-    private void snapshotInventory(LocalPlayer player) {
-        for (int slotId = InventoryMenu.INV_SLOT_START; slotId < InventoryMenu.USE_ROW_SLOT_END; slotId++) {
-            ItemStack stack = player.inventoryMenu.getSlot(slotId).getItem();
-            lastKnownSlots.put(slotId, stack.isEmpty() ? null : new SlotSnapshot(stack.getItem(), stack.getCount()));
-        }
-        hasSnapshot = true;
-    }
-
-    private void resetAll() {
-        trackedSlots.clear();
-        lastKnownSlots.clear();
-        recentPickups.clear();
-        hasSnapshot = false;
     }
 }

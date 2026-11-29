@@ -8,6 +8,7 @@ import main.walksy.lib.api.config.PathUtils;
 import main.walksy.lib.api.config.option.Category;
 import main.walksy.lib.api.config.option.OptionGroup;
 import main.walksy.lib.api.config.option.Options;
+import main.walksy.lib.api.config.value.ListEntries;
 import net.nosam08.filterdrop.FilterDropClient;
 
 public class FilterDropConfigDefinition implements WalksyLibConfig {
@@ -26,10 +27,6 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 () -> cfg.onlyDropPickedUp, def.onlyDropPickedUp, v -> cfg.onlyDropPickedUp = v)
                 .description("When enabled, only items picked up from the ground are dropped. Existing inventory items, crafted items, and items taken from containers are ignored.")
                 .build())
-            .option(Options.ofBoolean("Hold Bypass Only New Pickups",
-                () -> cfg.bypassOnlyNewPickups, def.bypassOnlyNewPickups, v -> cfg.bypassOnlyNewPickups = v)
-                .description("Only affects the Hold to Bypass keybind (not the Toggle keybind). When enabled, holding the bypass key only ignores newly picked up items while already-queued items still drop.")
-                .build())
             .option(Options.ofEnum("Filter Mode",
                 () -> cfg.filterMode, def.filterMode, v -> cfg.filterMode = v, FilterMode.class)
                 .description("BLACKLIST drops items matching the list. WHITELIST (inverted) keeps items matching the list and drops everything else.")
@@ -46,14 +43,50 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 .build())
             .build();
 
+        final OptionGroup advanced = OptionGroup.builder("Advanced")
+            .option(Options.ofBoolean("Hold Bypass Only New Pickups",
+                () -> cfg.bypassOnlyNewPickups, def.bypassOnlyNewPickups, v -> cfg.bypassOnlyNewPickups = v)
+                .description("Only affects the Hold to Bypass keybind (not the Toggle keybind). When enabled, holding the bypass key only ignores newly picked up items while already-queued items still drop.")
+                .build())
+            .option(Options.ofBoolean("Only Drop the Picked-Up Amount",
+                () -> cfg.preserveExistingStack, def.preserveExistingStack, v -> cfg.preserveExistingStack = v)
+                .description("When a filtered pickup joins an existing stack, drop just the newly picked up amount.")
+                .build())
+            .option(Options.ofBoolean("Drop Duplicates That Join a Stack",
+                () -> cfg.dropMergedDuplicates, def.dropMergedDuplicates, v -> cfg.dropMergedDuplicates = v)
+                .description("Apply duplicate rules when a pickup joins a stack you already carry. Drop only the newly picked up amount.")
+                .build())
+            .build();
+
         final OptionGroup duplicatesGroup = OptionGroup.builder("Duplicate Tools")
             .option(Options.ofEnum("Duplicate Tool Handling",
                 () -> cfg.duplicateToolMode, def.duplicateToolMode, v -> cfg.duplicateToolMode = v, DuplicateToolMode.class)
-                .description("Drops a newly picked up tool you already carry. OFF never does. IDENTICAL drops exact copies (same item, enchantments, name, and custom data, e.g. a second Smelter Pick; durability is ignored). SAME_ITEM drops any second tool of the same item type, e.g. a second iron pickaxe even if enchanted differently. Applies in both filter modes.")
+                .description("Sets the default duplicate rule for tools and included weapons. IDENTICAL compares enchantments, name, and custom data while ignoring durability and anvil cost. SAME_ITEM compares item type alone. Existing duplicates are eligible when Only Drop Picked Up Items is off.")
                 .build())
             .option(Options.ofBoolean("Include Weapons",
                 () -> cfg.duplicateIncludeWeapons, def.duplicateIncludeWeapons, v -> cfg.duplicateIncludeWeapons = v)
-                .description("Also treat swords, bows, crossbows, tridents, and maces as tools for duplicate detection. Pickaxes, axes, shovels, hoes, shears, flint and steel, fishing rods, and brushes always count.")
+                .description("Apply the default duplicate tool rule to swords, bows, crossbows, tridents, and maces too. Per-item duplicate rules override this setting.")
+                .build())
+            .option(Options.ofPageList("Per-Item Duplicate Rules",
+                () -> cfg.duplicateItemEntries, new ArrayList<>(def.duplicateItemEntries),
+                v -> cfg.duplicateItemEntries = new ArrayList<>(v))
+                .entries(ListEntries.items())
+                .noSpaces()
+                .options(entry -> List.of(
+                    Options.ofEnum("Duplicate Handling",
+                        () -> cfg.duplicateItemModes.getOrDefault(entry, DuplicateToolMode.OFF),
+                        DuplicateToolMode.OFF, v -> cfg.duplicateItemModes.put(entry, v), DuplicateToolMode.class)
+                        .description("OFF keeps duplicates under this rule. IDENTICAL compares item data. SAME_ITEM compares only the base item type.")
+                        .build()
+                ))
+                .onRemoved(entry -> cfg.duplicateItemModes.remove(entry))
+                .onRenamed((from, to) -> {
+                    DuplicateToolMode mode = cfg.duplicateItemModes.remove(from);
+                    if (mode != null) {
+                        cfg.duplicateItemModes.put(to, mode);
+                    }
+                })
+                .description("Set a duplicate rule for any item, including non-tools. For example, set Player Head to OFF to keep it from being dropped as a duplicate.")
                 .build())
             .build();
 
@@ -97,6 +130,25 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 .build())
             .build();
 
+        final OptionGroup priorityGroup = OptionGroup.builder("Priority List")
+            .option(Options.ofBoolean("Enable Priority List",
+                () -> cfg.priorityEnabled, def.priorityEnabled, v -> cfg.priorityEnabled = v)
+                .description("Allow the hold key to temporarily switch to the Priority List.")
+                .build())
+            .option(Options.ofKeybind("Hold to Use Priority List", FilterDropClient.HOLD_PRIORITY_KEY)
+                .description("Use the Priority List while held, then return to the regular list. Unbound by default.")
+                .build())
+            .option(Options.ofEnum("Priority Filter Mode",
+                () -> cfg.priorityMode, def.priorityMode, v -> cfg.priorityMode = v, FilterMode.class)
+                .description("BLACKLIST drops listed items. WHITELIST keeps listed items and drops everything else.")
+                .build())
+            .option(Options.ofSelectionList("Priority Items & Tags",
+                () -> cfg.priorityList, new ArrayList<>(def.priorityList), v -> cfg.priorityList = new ArrayList<>(v),
+                FilterEntries.INSTANCE)
+                .noSpaces()
+                .build())
+            .build();
+
         final OptionGroup keybindsGroup = OptionGroup.builder("Keybinds")
             .option(Options.ofKeybind("Toggle FilterDrop", FilterDropClient.TOGGLE_KEY)
                 .description("Keybind to toggle FilterDrop on or off. Unbound by default.")
@@ -113,6 +165,8 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .path(PathUtils.ofConfigDir("filterdrop"))
             .category(Category.builder("General").group(general).group(duplicatesGroup).build())
             .category(Category.builder("Filter List").group(listGroup).build())
+            .category(Category.builder("Priority List").group(priorityGroup).build())
+            .category(Category.builder("Advanced").group(advanced).build())
             .category(Category.builder("Delays").group(delaysGroup).build())
             .category(Category.builder("Keybinds").group(keybindsGroup).build())
             .build();

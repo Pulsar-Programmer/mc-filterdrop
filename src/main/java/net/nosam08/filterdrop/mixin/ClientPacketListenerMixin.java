@@ -42,7 +42,7 @@ public class ClientPacketListenerMixin {
         if (entity instanceof ItemEntity itemEntity) {
             ItemStack stack = itemEntity.getItem();
             if (!stack.isEmpty()) {
-                FilterDropClient.onItemPickedUp(stack.getItem());
+                FilterDropClient.onItemPickedUp(minecraft, stack, packet.getAmount());
             }
         }
     }

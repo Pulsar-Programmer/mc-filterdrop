@@ -1,3 +1,10 @@
+1.2.0+1.21.11
+- Drop pickups while the player inventory is open.
+- Add an Advanced section with Hold Bypass Only New Pickups and optional stack protection for filtered pickups and merged duplicates.
+- Apply duplicate rules to existing inventory items when Only Drop Picked Up Items is off.
+- Add per-item duplicate rules with Off, Identical, and Same Item modes.
+- Add a hold-to-use Priority List with its own toggle and blacklist or whitelist mode.
+
 1.1.0+1.21.11
 - Duplicate tool handling: automatically drop a newly picked up tool you already carry
   - `IDENTICAL` drops exact copies (same item, enchantments, name, custom data — e.g. a second Smelter Pick; durability ignored)

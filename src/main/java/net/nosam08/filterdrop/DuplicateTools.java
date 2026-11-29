@@ -2,12 +2,15 @@ package net.nosam08.filterdrop;
 
 import java.util.Set;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.nosam08.filterdrop.config.DuplicateToolMode;
+import net.nosam08.filterdrop.config.FilterDropConfig;
 
 /**
  * Decides whether an item counts as a "tool" for duplicate detection and whether two stacks are
@@ -42,7 +45,19 @@ public final class DuplicateTools {
     private DuplicateTools() {
     }
 
-    public static boolean isTool(ItemStack stack, boolean includeWeapons) {
+    public static DuplicateToolMode modeFor(ItemStack stack, FilterDropConfig cfg) {
+        Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String entry = itemId.toString();
+        if (cfg.duplicateItemEntries.contains(entry)) {
+            return cfg.duplicateItemModes.getOrDefault(entry, DuplicateToolMode.OFF);
+        }
+        if (itemId.getNamespace().equals("minecraft") && cfg.duplicateItemEntries.contains(itemId.getPath())) {
+            return cfg.duplicateItemModes.getOrDefault(itemId.getPath(), DuplicateToolMode.OFF);
+        }
+        return isTool(stack, cfg.duplicateIncludeWeapons) ? cfg.duplicateToolMode : DuplicateToolMode.OFF;
+    }
+
+    private static boolean isTool(ItemStack stack, boolean includeWeapons) {
         if (stack.isEmpty()) {
             return false;
         }
