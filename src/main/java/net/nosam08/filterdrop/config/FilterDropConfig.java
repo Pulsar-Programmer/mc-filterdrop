@@ -83,6 +83,10 @@ public class FilterDropConfig {
     /** Master toggle for FilterDrop. */
     public boolean enabled = true;
 
+    public boolean showInventoryButton = true;
+
+    public InventoryButtonList inventoryButtonList = InventoryButtonList.REGULAR;
+
     /** When true, only items picked up from the ground are dropped. */
     public boolean onlyDropPickedUp = true;
 

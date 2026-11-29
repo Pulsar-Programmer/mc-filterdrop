@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.nosam08.filterdrop.config.DuplicateToolMode;
 import net.nosam08.filterdrop.config.FilterDropConfig;
 import net.nosam08.filterdrop.config.FilterMode;
+import net.nosam08.filterdrop.config.InventoryButtonList;
 
 /** Tracks ground pickups and drops items from the player's inventory after configured delays. */
 public final class DropController {
@@ -41,6 +42,25 @@ public final class DropController {
     private final List<Pickup> recentPickups = new ArrayList<>();
     private LocalPlayer trackedPlayer;
     private long lastDropNanos;
+
+    public void filterInventory(Minecraft client) {
+        FilterDropConfig cfg = FilterDropClient.CONFIG;
+        LocalPlayer player = client.player;
+        if (!cfg.showInventoryButton || client.gameMode == null || player == null || !canTrack(player)
+            || player.containerMenu != player.inventoryMenu || !canThrowFromInventory(player)) {
+            return;
+        }
+
+        ensureSnapshot(player);
+        FilterMode mode = selectFilter(cfg, cfg.inventoryButtonList == InventoryButtonList.PRIORITY);
+        for (int id = InventoryMenu.INV_SLOT_START; id < InventoryMenu.USE_ROW_SLOT_END; id++) {
+            Slot slot = player.inventoryMenu.getSlot(id);
+            if (matcher.shouldDrop(slot.getItem(), mode)) {
+                throwFromSlot(client, player, id, true);
+                updateSlot(id, slot.getItem());
+            }
+        }
+    }
 
     public void onItemPickedUp(LocalPlayer player, ItemStack stack, int amount, boolean bypassHeld) {
         if (!FilterDropClient.CONFIG.enabled || bypassHeld || amount <= 0 || player == null
@@ -81,10 +101,14 @@ public final class DropController {
         }
         recentPickups.removeIf(pickup -> pickup.remaining == 0);
 
-        matcher.updateIfNeeded(priorityHeld ? cfg.priorityList : cfg.filterList);
-        FilterMode mode = priorityHeld ? cfg.priorityMode : cfg.filterMode;
+        FilterMode mode = selectFilter(cfg, priorityHeld);
         queueDrops(cfg, mode, now, bypassHeld);
         dropReadySlots(client, player, cfg, now);
+    }
+
+    private FilterMode selectFilter(FilterDropConfig cfg, boolean usePriority) {
+        matcher.updateIfNeeded(usePriority ? cfg.priorityList : cfg.filterList);
+        return usePriority ? cfg.priorityMode : cfg.filterMode;
     }
 
     private static boolean canTrack(LocalPlayer player) {
@@ -226,8 +250,7 @@ public final class DropController {
     }
 
     private void dropReadySlots(Minecraft client, LocalPlayer player, FilterDropConfig cfg, long now) {
-        // Vanilla's slot throw action requires an empty cursor, including on the inventory screen.
-        if (!player.inventoryMenu.getCarried().isEmpty() || !player.canDropItems()) {
+        if (!canThrowFromInventory(player)) {
             return;
         }
         long cooldown = toNanos(cfg.dropCooldownSeconds);
@@ -253,8 +276,7 @@ public final class DropController {
             int clicks = wholeStack ? 1 : queuedCount;
             for (int click = 0; click < clicks; click++) {
                 int count = slot.getItem().getCount();
-                client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, id,
-                    wholeStack ? 1 : 0, ClickType.THROW, player);
+                throwFromSlot(client, player, id, wholeStack);
                 if (slot.getItem().getCount() >= count) {
                     break;
                 }
@@ -270,6 +292,16 @@ public final class DropController {
                 }
             }
         }
+    }
+
+    private static boolean canThrowFromInventory(LocalPlayer player) {
+        // Vanilla's slot throw action requires an empty cursor, including on the inventory screen.
+        return player.inventoryMenu.getCarried().isEmpty() && player.canDropItems();
+    }
+
+    private static void throwFromSlot(Minecraft client, LocalPlayer player, int id, boolean wholeStack) {
+        client.gameMode.handleInventoryMouseClick(player.inventoryMenu.containerId, id,
+            wholeStack ? 1 : 0, ClickType.THROW, player);
     }
 
     private static long toNanos(double seconds) {

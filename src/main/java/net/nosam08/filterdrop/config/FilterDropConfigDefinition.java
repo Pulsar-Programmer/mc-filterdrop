@@ -43,6 +43,18 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 .build())
             .build();
 
+        final OptionGroup inventoryButton = OptionGroup.builder("Inventory Button")
+            .option(Options.ofBoolean("Show Inventory Button",
+                () -> cfg.showInventoryButton, def.showInventoryButton, v -> cfg.showInventoryButton = v)
+                .description("Show the FilterDrop button in the player inventory.")
+                .build())
+            .option(Options.ofEnum("Inventory Button List",
+                () -> cfg.inventoryButtonList, def.inventoryButtonList, v -> cfg.inventoryButtonList = v,
+                InventoryButtonList.class)
+                .description("Choose which list and filter mode the button uses. PRIORITY works without the hold key or its toggle.")
+                .build())
+            .build();
+
         final OptionGroup advanced = OptionGroup.builder("Advanced")
             .option(Options.ofBoolean("Hold Bypass Only New Pickups",
                 () -> cfg.bypassOnlyNewPickups, def.bypassOnlyNewPickups, v -> cfg.bypassOnlyNewPickups = v)
@@ -163,7 +175,7 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
 
         return Config.builder()
             .path(PathUtils.ofConfigDir("filterdrop"))
-            .category(Category.builder("General").group(general).group(duplicatesGroup).build())
+            .category(Category.builder("General").group(general).group(inventoryButton).group(duplicatesGroup).build())
             .category(Category.builder("Filter List").group(listGroup).build())
             .category(Category.builder("Priority List").group(priorityGroup).build())
             .category(Category.builder("Advanced").group(advanced).build())
