@@ -1,0 +1,27 @@
+name: Sync Modrinth description
+
+on:
+  push:
+    branches: [main]
+    paths: [README.md]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Keep the Modrinth project page in sync with README.md without
+      # waiting for the next release.
+      - name: Sync Modrinth description from README
+        env:
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+        run: |
+          jq -Rs '{body: .}' README.md > body.json
+          curl -sS --fail-with-body \
+            -X PATCH "https://api.modrinth.com/v2/project/VHjNPtaC" \
+            -H "Authorization: $MODRINTH_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data @body.json
+          echo "Modrinth description synced from README.md"
