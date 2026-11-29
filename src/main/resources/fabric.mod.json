@@ -1,0 +1,38 @@
+{
+	"schemaVersion": 1,
+	"id": "filterdrop",
+	"version": "${version}",
+	"name": "FilterDrop",
+	"description": "Automatically drops filtered items and tags from your inventory with configurable delays and whitelist/blacklist modes.",
+	"authors": [
+		"Nosam08"
+	],
+	"contact": {
+		"homepage": "https://github.com/Pulsar-Programmer/mc-filterdrop",
+		"sources": "https://github.com/Pulsar-Programmer/mc-filterdrop"
+	},
+	"license": "CC0-1.0",
+	"icon": "assets/filterdrop/icon.png",
+	"environment": "client",
+	"mixins": [
+		"filterdrop.mixins.json"
+	],
+	"entrypoints": {
+		"client": [
+			"net.nosam08.filterdrop.FilterDropClient"
+		],
+		"walksylib": [
+			"net.nosam08.filterdrop.config.FilterDropWalksyApi"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": ">=26.3 <26.4",
+		"java": ">=25",
+		"fabric-api": ">=${fabric_version}",
+		"walksylib": ">=${walksylib_version}"
+	},
+	"suggests": {
+		"modmenu": ">=${mod_menu}"
+	}
+}

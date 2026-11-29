@@ -1,0 +1,87 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version '1.18.3'
+	id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	maven { url = "https://api.modrinth.com/maven" } // WalksyLib
+	maven { url = "https://maven.terraformersmc.com/releases/" } // Mod Menu
+}
+
+// Multi-version libraries can transitively request a Fabric API built for a different
+// Minecraft version. Pin Fabric API to the version declared in gradle.properties.
+configurations.all {
+	resolutionStrategy {
+		force "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+	// WalksyLib — builder-based config library that supplies the Mod Menu config screen.
+	implementation("maven.modrinth:walksylib:${project.walksylib_version}") {
+		exclude(group: "net.fabricmc.fabric-api")
+	}
+
+	// Mod Menu
+	api "com.terraformersmc:modmenu:${project.mod_menu}"
+}
+
+processResources {
+	inputs.properties([
+		"version": project.version,
+		"loader_version": project.loader_version,
+		"minecraft_version": project.minecraft_version,
+		"fabric_version": project.fabric_version,
+		"walksylib_version": project.walksylib_version,
+		"mod_menu": project.mod_menu
+	])
+
+	filesMatching("fabric.mod.json") {
+		expand([
+			"version": project.version,
+			"loader_version": project.loader_version,
+			"minecraft_version": project.minecraft_version,
+			"fabric_version": project.fabric_version,
+			"walksylib_version": project.walksylib_version,
+			"mod_menu": project.mod_menu
+		])
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+}
+
+jar {
+	from("LICENSE") {
+		rename { "${it}_${project.base.archivesName.get()}" }
+	}
+}
+
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			artifactId = project.archives_base_name
+			from components.java
+		}
+	}
+
+	repositories {
+	}
+}
