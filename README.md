@@ -18,5 +18,5 @@ A client-side Fabric mod for Minecraft 26.3 that automatically drops filtered it
 
 - Fabric Loader `>=0.20.1`
 - Fabric API `>=0.167.0+26.3`
-- WalksyLib `>=2.0.6+26.3`
+- WalksyLib `>=2.0.7+1.21.11`
 - Mod Menu `>=21.0.1` (recommended, for accessing the config screen)
