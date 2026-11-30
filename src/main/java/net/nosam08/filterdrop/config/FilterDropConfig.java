@@ -99,6 +99,8 @@ public class FilterDropConfig {
 
     public boolean priorityEnabled = false;
 
+    public boolean invertPriorityList = false;
+
     public FilterMode priorityMode = FilterMode.BLACKLIST;
 
     public List<String> priorityList = new ArrayList<>();

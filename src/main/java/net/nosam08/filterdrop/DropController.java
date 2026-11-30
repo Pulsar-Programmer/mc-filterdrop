@@ -101,7 +101,8 @@ public final class DropController {
         }
         recentPickups.removeIf(pickup -> pickup.remaining == 0);
 
-        FilterMode mode = selectFilter(cfg, priorityHeld);
+        boolean usePriority = cfg.priorityEnabled && (priorityHeld != cfg.invertPriorityList);
+        FilterMode mode = selectFilter(cfg, usePriority);
         queueDrops(cfg, mode, now, bypassHeld);
         dropReadySlots(client, player, cfg, now);
     }
