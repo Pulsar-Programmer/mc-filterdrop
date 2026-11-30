@@ -51,7 +51,7 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .option(Options.ofEnum("Inventory Button List",
                 () -> cfg.inventoryButtonList, def.inventoryButtonList, v -> cfg.inventoryButtonList = v,
                 InventoryButtonList.class)
-                .description("Choose which list and filter mode the button uses. PRIORITY works without the hold key or its toggle.")
+                .description("Choose which list and filter mode the inventory button and keybind use. PRIORITY works without the hold key or its toggle.")
                 .build())
             .build();
 
@@ -166,6 +166,9 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .build();
 
         final OptionGroup keybindsGroup = OptionGroup.builder("Keybinds")
+            .option(Options.ofKeybind("Filter Inventory", FilterDropClient.FILTER_INVENTORY_KEY)
+                .description("Queue matching inventory and hotbar stacks using the Inventory Button List and configured delays. Unbound by default.")
+                .build())
             .option(Options.ofKeybind("Toggle FilterDrop", FilterDropClient.TOGGLE_KEY)
                 .description("Keybind to toggle FilterDrop on or off. Unbound by default.")
                 .build())

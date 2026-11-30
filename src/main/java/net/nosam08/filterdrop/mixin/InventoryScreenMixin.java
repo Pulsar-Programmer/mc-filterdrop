@@ -33,7 +33,11 @@ abstract class InventoryScreenMixin extends AbstractRecipeBookScreen<InventoryMe
             return;
         }
         filterdrop$filterButton = addRenderableWidget(
-            new FilterButton(button -> FilterDropClient.filterInventory(minecraft))
+            new FilterButton(button -> {
+                if (FilterDropClient.CONFIG.showInventoryButton) {
+                    FilterDropClient.filterInventory(minecraft);
+                }
+            })
         );
         filterdrop$positionFilterButton();
     }

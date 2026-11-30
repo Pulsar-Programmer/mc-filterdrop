@@ -34,6 +34,8 @@ public final class DropController {
         boolean mergedPickup;
         int queuedCount;
         long queuedAt;
+        int manualQueuedCount;
+        long manualQueuedAt;
     }
 
     private final FilterMatcher matcher = new FilterMatcher();
@@ -46,18 +48,20 @@ public final class DropController {
     public void filterInventory(Minecraft client) {
         FilterDropConfig cfg = FilterDropClient.CONFIG;
         LocalPlayer player = client.player;
-        if (!cfg.showInventoryButton || client.gameMode == null || player == null || !canTrack(player)
+        if (client.gameMode == null || client.level == null || player == null || !canTrack(player)
             || player.containerMenu != player.inventoryMenu || !canThrowFromInventory(player)) {
             return;
         }
 
         ensureSnapshot(player);
         FilterMode mode = selectFilter(cfg, cfg.inventoryButtonList == InventoryButtonList.PRIORITY);
+        long now = System.nanoTime();
         for (int id = InventoryMenu.INV_SLOT_START; id < InventoryMenu.USE_ROW_SLOT_END; id++) {
-            Slot slot = player.inventoryMenu.getSlot(id);
-            if (matcher.shouldDrop(slot.getItem(), mode)) {
-                throwFromSlot(client, player, id, true);
-                updateSlot(id, slot.getItem());
+            updateSlot(id, player.inventoryMenu.getSlot(id).getItem());
+            SlotState state = slots[id];
+            if (matcher.shouldDrop(state.stack, mode) && state.stack.getCount() > state.manualQueuedCount) {
+                state.manualQueuedCount = state.stack.getCount();
+                state.manualQueuedAt = now;
             }
         }
     }
@@ -82,8 +86,10 @@ public final class DropController {
 
         ensureSnapshot(player);
         long now = System.nanoTime();
-        boolean cancelDrops = !canTrack(player) || !cfg.enabled || (bypassHeld && !cfg.bypassOnlyNewPickups);
-        boolean active = !cancelDrops && player.containerMenu == player.inventoryMenu;
+        boolean trackable = canTrack(player);
+        boolean cancelDrops = !trackable || !cfg.enabled || (bypassHeld && !cfg.bypassOnlyNewPickups);
+        boolean inventoryAvailable = trackable && player.containerMenu == player.inventoryMenu;
+        boolean active = !cancelDrops && inventoryAvailable;
         if (!active || bypassHeld) {
             recentPickups.clear();
         } else {
@@ -95,16 +101,19 @@ public final class DropController {
                 slots[slotId].pickedUp = 0;
                 slots[slotId].queuedCount = 0;
             }
+            if (!trackable) {
+                slots[slotId].manualQueuedCount = 0;
+            }
         }
-        if (!active) {
-            return;
+        if (active) {
+            recentPickups.removeIf(pickup -> pickup.remaining == 0);
+            boolean usePriority = cfg.priorityEnabled && (priorityHeld != cfg.invertPriorityList);
+            FilterMode mode = selectFilter(cfg, usePriority);
+            queueDrops(cfg, mode, now, bypassHeld);
         }
-        recentPickups.removeIf(pickup -> pickup.remaining == 0);
-
-        boolean usePriority = cfg.priorityEnabled && (priorityHeld != cfg.invertPriorityList);
-        FilterMode mode = selectFilter(cfg, usePriority);
-        queueDrops(cfg, mode, now, bypassHeld);
-        dropReadySlots(client, player, cfg, now);
+        if (inventoryAvailable) {
+            dropReadySlots(client, player, cfg, now);
+        }
     }
 
     private FilterMode selectFilter(FilterDropConfig cfg, boolean usePriority) {
@@ -155,6 +164,7 @@ public final class DropController {
             // Treat any removals we did not initiate as removing pending pickups first.
             state.pickedUp = Math.max(0, state.pickedUp + increase);
             state.queuedCount = Math.min(state.queuedCount, stack.getCount());
+            state.manualQueuedCount = Math.max(0, state.manualQueuedCount + increase);
         }
         state.stack = stack.copy();
     }
@@ -262,19 +272,22 @@ public final class DropController {
         itemDelays.updateIfNeeded(cfg.itemDelayEntries, cfg.itemDelaySeconds);
         for (int id = InventoryMenu.INV_SLOT_START; id <= InventoryMenu.SHIELD_SLOT; id++) {
             SlotState state = slots[id];
-            if (state.queuedCount == 0) {
+            int queuedCount = state.queuedCount;
+            if (queuedCount == 0 && state.manualQueuedCount == 0) {
                 continue;
             }
             long delay = toNanos(itemDelays.delaySeconds(state.stack, cfg.pickupDelaySeconds));
-            if (now - state.queuedAt < delay) {
+            int readyAutomaticCount = now - state.queuedAt >= delay ? queuedCount : 0;
+            int readyManualCount = now - state.manualQueuedAt >= delay ? state.manualQueuedCount : 0;
+            int dropCount = Math.max(readyAutomaticCount, readyManualCount);
+            if (dropCount == 0) {
                 continue;
             }
 
             Slot slot = player.inventoryMenu.getSlot(id);
             int before = slot.getItem().getCount();
-            int queuedCount = state.queuedCount;
-            boolean wholeStack = queuedCount == before;
-            int clicks = wholeStack ? 1 : queuedCount;
+            boolean wholeStack = dropCount == before;
+            int clicks = wholeStack ? 1 : dropCount;
             for (int click = 0; click < clicks; click++) {
                 int count = slot.getItem().getCount();
                 throwFromSlot(client, player, id, wholeStack);

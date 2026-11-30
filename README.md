@@ -17,6 +17,7 @@ A client-side Fabric mod for Minecraft 26.3 that automatically drops filtered it
 - **Duplicate Handling** drops extra copies of tools and optionally weapons. With Only Drop Picked Up Items off, it also checks items already in your inventory.
   - Set any item to `OFF`, `IDENTICAL` (matches item data and ignores durability and anvil cost), or `SAME_ITEM` (matches the base item type).
 - **Priority List** has its own blacklist or whitelist and takes over while its assigned key is held. Enable it and bind a key in the Priority List tab. Turn on **Invert Priority List** to use the Priority List by default and switch to the regular list while holding the key.
+- **Filter Inventory** queues matching inventory and hotbar stacks using the Inventory Button List and the configured delays. Set the optional shortcut in FilterDrop's **Keybinds** tab to use it from gameplay or the player inventory.
 - **Advanced** has optional settings to drop only the newly picked up amount when it joins an existing stack. Automatic drops also work while the player inventory is open.
 
 ## Dependencies
