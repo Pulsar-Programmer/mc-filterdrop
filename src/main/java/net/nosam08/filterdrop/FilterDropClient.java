@@ -10,14 +10,17 @@ import main.walksy.lib.core.platform.WLClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.nosam08.filterdrop.config.FilterDropConfig;
+import net.nosam08.filterdrop.mixin.RecipeBookAccessor;
+import net.nosam08.filterdrop.mixin.RecipeBookScreenAccessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -80,14 +83,20 @@ public class FilterDropClient implements ClientModInitializer {
             return;
         }
         Minecraft client = Minecraft.getInstance();
-        Screen screen = client.gui.screen();
-        if (client.gui.overlay() != null || (screen != null && !(screen instanceof InventoryScreen))) {
+        Screen screen = client.screen;
+        if (client.getOverlay() != null || (screen != null && !(screen instanceof InventoryScreen))) {
             return;
         }
-        if (keyboard && screen != null && screen.children().stream().anyMatch(GuiEventListener::capturesInput)) {
+        if (keyboard && screen instanceof InventoryScreen inventory && isRecipeSearchFocused(inventory)) {
             return;
         }
         filterInventory(client);
+    }
+
+    private static boolean isRecipeSearchFocused(InventoryScreen screen) {
+        RecipeBookComponent<?> book = ((RecipeBookScreenAccessor) screen).filterdrop$getRecipeBook();
+        EditBox searchBox = ((RecipeBookAccessor) book).filterdrop$getSearchBox();
+        return book.isVisible() && searchBox != null && searchBox.isFocused();
     }
 
     private void onClientTick(Minecraft client) {

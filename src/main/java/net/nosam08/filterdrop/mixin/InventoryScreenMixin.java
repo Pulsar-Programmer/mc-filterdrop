@@ -1,6 +1,6 @@
 package net.nosam08.filterdrop.mixin;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -42,8 +42,8 @@ abstract class InventoryScreenMixin extends AbstractRecipeBookScreen<InventoryMe
         filterdrop$positionFilterButton();
     }
 
-    @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void filterdrop$updateFilterButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
+    @Inject(method = "render", at = @At("HEAD"))
+    private void filterdrop$updateFilterButton(GuiGraphics graphics, int mouseX, int mouseY,
                                                float partialTick, CallbackInfo ci) {
         filterdrop$positionFilterButton();
     }
@@ -57,7 +57,7 @@ abstract class InventoryScreenMixin extends AbstractRecipeBookScreen<InventoryMe
         filterdrop$filterButton.setPosition(rightAlignedX, getRecipeBookButtonPosition().y());
         // The recipe book covers the inventory below vanilla's 379-pixel layout breakpoint.
         filterdrop$filterButton.visible = FilterDropClient.CONFIG.showInventoryButton && (width >= 379
-            || children().stream().noneMatch(child -> child instanceof RecipeBookComponent<?> book && book.isVisible()));
+            || !((RecipeBookScreenAccessor) this).filterdrop$getRecipeBook().isVisible());
         filterdrop$filterButton.active = filterdrop$filterButton.visible
             && menu.getCarried().isEmpty() && minecraft.player.canDropItems();
     }

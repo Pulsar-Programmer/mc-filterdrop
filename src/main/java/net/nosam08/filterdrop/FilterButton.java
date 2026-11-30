@@ -1,6 +1,6 @@
 package net.nosam08.filterdrop;
 
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.WidgetSprites;
@@ -33,8 +33,8 @@ public final class FilterButton extends ImageButton {
     }
 
     @Override
-    public void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractContents(graphics, mouseX, mouseY, partialTick);
+    public void renderContents(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        super.renderContents(graphics, mouseX, mouseY, partialTick);
         int logoX = getX() + (width - LOGO_SIZE) / 2;
         int logoY = getY() + (height - LOGO_SIZE) / 2;
         if (isActive()) {
