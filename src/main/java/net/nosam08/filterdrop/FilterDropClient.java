@@ -4,10 +4,14 @@ import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.api.config.Config;
 import main.walksy.lib.api.config.value.WLKeyMapping;
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
+import main.walksy.lib.core.gui.widget.options.types.KeybindOptionWidget;
 import main.walksy.lib.core.platform.WLClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.nosam08.filterdrop.config.FilterDropConfig;
@@ -65,11 +69,48 @@ public class FilterDropClient implements ClientModInitializer {
                 );
             }
         }
-        while (OPEN_CONFIG_KEY.consumeClick()) {
-            WLClient.setScreen(new WalksyLibPanelScreen(WLClient.screen(), "FilterDrop").preselect(MOD_ID));
+        if (OPEN_CONFIG_KEY.consumeClick()) {
+            while (OPEN_CONFIG_KEY.consumeClick()) {
+                // Coalesce presses queued before the config screen opens.
+            }
+            if (!(WLClient.screen() instanceof ShortcutConfigScreen)) {
+                WLClient.setScreen(new ShortcutConfigScreen(WLClient.screen()));
+            }
         }
         boolean priorityHeld = isPriorityHeld();
         DROP_CONTROLLER.onClientTick(client, priorityHeld, !priorityHeld && HOLD_BYPASS_KEY.isHeld());
+    }
+
+    private static final class ShortcutConfigScreen extends WalksyLibPanelScreen {
+        private boolean closingWithShortcut;
+
+        private ShortcutConfigScreen(Screen parent) {
+            super(parent, "FilterDrop");
+            preselect(MOD_ID);
+        }
+
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            return closeWithShortcut(InputConstants.getKey(event)) || super.keyPressed(event);
+        }
+
+        @Override
+        public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+            return closeWithShortcut(InputConstants.Type.MOUSE.getOrCreate(event.button()))
+                || super.mouseClicked(event, doubleClick);
+        }
+
+        private boolean closeWithShortcut(InputConstants.Key key) {
+            if (KeybindOptionWidget.capturing() != null || OPEN_CONFIG_KEY.isUnbound()
+                || !OPEN_CONFIG_KEY.currentKey().equals(key)) {
+                return false;
+            }
+            if (!closingWithShortcut) {
+                closingWithShortcut = true;
+                onClose();
+            }
+            return true;
+        }
     }
 
     private static boolean isPriorityHeld() {
