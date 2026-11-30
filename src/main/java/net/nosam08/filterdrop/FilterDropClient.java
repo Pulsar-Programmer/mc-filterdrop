@@ -3,13 +3,16 @@ package net.nosam08.filterdrop;
 import com.mojang.blaze3d.platform.InputConstants;
 import main.walksy.lib.api.config.Config;
 import main.walksy.lib.api.config.value.WLKeyMapping;
+import main.walksy.lib.api.event.WalksyLibEvents;
 import main.walksy.lib.core.gui.WalksyLibPanelScreen;
 import main.walksy.lib.core.gui.widget.options.types.KeybindOptionWidget;
 import main.walksy.lib.core.platform.WLClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -47,13 +50,44 @@ public class FilterDropClient implements ClientModInitializer {
         "key.category.filterdrop.main"
     );
 
+    public static final WLKeyMapping FILTER_INVENTORY_KEY = WLKeyMapping.createLocal(
+        "key.filterdrop.filter_inventory",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
+    );
+
     private static Config walksyConfig;
     private static final DropController DROP_CONTROLLER = new DropController();
 
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
+        WalksyLibEvents.KEY_INPUT.register((key, action, scancode, modifiers) -> {
+            if (action == InputConstants.PRESS) {
+                onFilterInventoryKey(InputConstants.getKey(new KeyEvent(key, scancode, modifiers)), true);
+            }
+        });
+        WalksyLibEvents.MOUSE_BUTTON_INPUT.register((button, action, modifiers) -> {
+            if (action == InputConstants.PRESS) {
+                onFilterInventoryKey(InputConstants.Type.MOUSE.getOrCreate(button), false);
+            }
+        });
         LOGGER.info("FilterDrop initialized.");
+    }
+
+    private static void onFilterInventoryKey(InputConstants.Key key, boolean keyboard) {
+        if (FILTER_INVENTORY_KEY.isUnbound() || !FILTER_INVENTORY_KEY.currentKey().equals(key)) {
+            return;
+        }
+        Minecraft client = Minecraft.getInstance();
+        Screen screen = client.gui.screen();
+        if (client.gui.overlay() != null || (screen != null && !(screen instanceof InventoryScreen))) {
+            return;
+        }
+        if (keyboard && screen != null && screen.children().stream().anyMatch(GuiEventListener::capturesInput)) {
+            return;
+        }
+        filterInventory(client);
     }
 
     private void onClientTick(Minecraft client) {

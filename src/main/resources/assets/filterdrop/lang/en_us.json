@@ -4,6 +4,7 @@
   "key.filterdrop.hold_bypass": "Hold to Bypass FilterDrop",
   "key.filterdrop.hold_priority": "Hold to Switch Filter Lists",
   "key.filterdrop.open_config": "Open FilterDrop Config",
+  "key.filterdrop.filter_inventory": "Filter Inventory",
   "button.filterdrop.filter_inventory": "Filter Inventory",
-  "tooltip.filterdrop.filter_inventory": "Drop items from your inventory and hotbar using your Filter List."
+  "tooltip.filterdrop.filter_inventory": "Queue matching inventory and hotbar stacks for dropping."
 }
