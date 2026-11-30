@@ -145,10 +145,14 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
         final OptionGroup priorityGroup = OptionGroup.builder("Priority List")
             .option(Options.ofBoolean("Enable Priority List",
                 () -> cfg.priorityEnabled, def.priorityEnabled, v -> cfg.priorityEnabled = v)
-                .description("Allow the hold key to temporarily switch to the Priority List.")
+                .description("Enable the Priority List for automatic pickup filtering.")
                 .build())
-            .option(Options.ofKeybind("Hold to Use Priority List", FilterDropClient.HOLD_PRIORITY_KEY)
-                .description("Use the Priority List while held, then return to the regular list. Unbound by default.")
+            .option(Options.ofBoolean("Invert Priority List",
+                () -> cfg.invertPriorityList, def.invertPriorityList, v -> cfg.invertPriorityList = v)
+                .description("Use the Priority List by default and switch to the regular list while the key is held.")
+                .build())
+            .option(Options.ofKeybind("Hold to Switch Filter Lists", FilterDropClient.HOLD_PRIORITY_KEY)
+                .description("Switch to the other list while held. Unbound by default.")
                 .build())
             .option(Options.ofEnum("Priority Filter Mode",
                 () -> cfg.priorityMode, def.priorityMode, v -> cfg.priorityMode = v, FilterMode.class)

@@ -2,7 +2,7 @@
   "key.category.filterdrop.main": "FilterDrop",
   "key.filterdrop.toggle": "Toggle FilterDrop",
   "key.filterdrop.hold_bypass": "Hold to Bypass FilterDrop",
-  "key.filterdrop.hold_priority": "Hold to Use Priority List",
+  "key.filterdrop.hold_priority": "Hold to Switch Filter Lists",
   "key.filterdrop.open_config": "Open FilterDrop Config",
   "button.filterdrop.filter_inventory": "Filter Inventory",
   "tooltip.filterdrop.filter_inventory": "Drop items from your inventory and hotbar using your Filter List."
