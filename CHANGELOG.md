@@ -1,3 +1,8 @@
+1.3.0+26.3
+- Add a Filter Inventory button and an optional keybind that queue matching inventory and hotbar stacks using the selected list. Both honor the pickup delay, per-item overrides, and between-drops cooldown.
+- Add an option to use the Priority List by default and switch to the regular list while holding its key.
+- Press the config shortcut again to close the FilterDrop config screen.
+
 1.2.0+26.3
 - Drop pickups while the player inventory is open.
 - Add an Advanced section with Hold Bypass Only New Pickups and optional stack protection for filtered pickups and merged duplicates.
