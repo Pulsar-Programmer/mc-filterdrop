@@ -138,6 +138,15 @@ public class FilterDropConfig {
     /** Per-entry pickup drop delay in seconds, keyed by the entry in {@link #itemDelayEntries}. */
     public Map<String, Double> itemDelaySeconds = new HashMap<>();
 
+    /** Items, tags, and Hoplite groups with amount limits. Rules replace the filter list for matching items. */
+    public List<String> amountLimitEntries = new ArrayList<>();
+
+    /** Per-entry minimum: when fewer items than this are carried, drop them (0 = off). */
+    public Map<String, Double> amountLimitMinimums = new HashMap<>();
+
+    /** Per-entry maximum in stacks: carried items above this are dropped (0 = no limit). */
+    public Map<String, Double> amountLimitMaximums = new HashMap<>();
+
     /** Returns the active list save, falling back to the first save, or null when none exist. */
     public String activeSave() {
         if (listSaves.contains(activeListSave)) {
