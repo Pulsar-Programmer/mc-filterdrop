@@ -117,6 +117,44 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 .build())
             .build();
 
+        final OptionGroup limitsGroup = OptionGroup.builder("Amount Limits")
+            .option(Options.ofPageList("Per-Item Amount Limits",
+                () -> cfg.amountLimitEntries, new ArrayList<>(def.amountLimitEntries),
+                v -> cfg.amountLimitEntries = new ArrayList<>(v))
+                .entries(FilterEntries.INSTANCE)
+                .noSpaces()
+                .options(entry -> List.of(
+                    Options.ofNumber("Drop If Fewer Than (items)",
+                        () -> cfg.amountLimitMinimums.getOrDefault(entry, 0.0), 0.0,
+                        v -> cfg.amountLimitMinimums.put(entry, v))
+                        .range(0.0, 256.0, 1.0)
+                        .description("If you carry fewer than this many in total, they are dropped. Once you carry at least this many, they are kept. 0 = off. Use Pickup Drop Delay so a few quick pickups can add up before the check drops them.")
+                        .build(),
+                    Options.ofNumber("Keep At Most (stacks)",
+                        () -> cfg.amountLimitMaximums.getOrDefault(entry, 0.0), 0.0,
+                        v -> cfg.amountLimitMaximums.put(entry, v))
+                        .range(0.0, 36.0, 0.5)
+                        .description("Items beyond this many stacks are dropped, newly picked up items and storage slots first. A stack is the item's own stack size (64, or 16 for ender pearls). 0 = no limit.")
+                        .build()
+                ))
+                .onRemoved(entry -> {
+                    cfg.amountLimitMinimums.remove(entry);
+                    cfg.amountLimitMaximums.remove(entry);
+                })
+                .onRenamed((from, to) -> {
+                    Double min = cfg.amountLimitMinimums.remove(from);
+                    if (min != null) {
+                        cfg.amountLimitMinimums.put(to, min);
+                    }
+                    Double max = cfg.amountLimitMaximums.remove(from);
+                    if (max != null) {
+                        cfg.amountLimitMaximums.put(to, max);
+                    }
+                })
+                .description("Keep an item only within an amount range, e.g. drop cobblestone below 30 and keep at most 2 stacks. Totals count the whole inventory. A rule replaces the list save and duplicate rules for its items. Hoplite groups take priority over items, then tags. Only Drop Picked Up Items still applies.")
+                .build())
+            .build();
+
         final OptionGroup listGroup = OptionGroup.builder("List Saves")
             .option(Options.ofString("Active Save",
                 () -> cfg.activeListSave, def.activeListSave, v -> cfg.activeListSave = v)
@@ -200,6 +238,7 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .category(Category.builder("List Saves").group(listGroup).build())
             .category(Category.builder("Advanced").group(advanced).build())
             .category(Category.builder("Delays").group(delaysGroup).build())
+            .category(Category.builder("Amount Limits").group(limitsGroup).build())
             .category(Category.builder("Keybinds").group(keybindsGroup).build())
             .build();
     }
