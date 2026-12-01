@@ -26,10 +26,6 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 () -> cfg.onlyDropPickedUp, def.onlyDropPickedUp, v -> cfg.onlyDropPickedUp = v)
                 .description("When enabled, only items picked up from the ground are dropped. Existing inventory items, crafted items, and items taken from containers are ignored.")
                 .build())
-            .option(Options.ofEnum("Filter Mode",
-                () -> cfg.filterMode, def.filterMode, v -> cfg.filterMode = v, FilterMode.class)
-                .description("BLACKLIST drops items matching the list. WHITELIST (inverted) keeps items matching the list and drops everything else.")
-                .build())
             .option(Options.ofNumber("Pickup Drop Delay (s)",
                 () -> cfg.pickupDelaySeconds, def.pickupDelaySeconds, v -> cfg.pickupDelaySeconds = v)
                 .range(0.0, 30.0, 0.1)
@@ -46,11 +42,6 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .option(Options.ofBoolean("Show Inventory Button",
                 () -> cfg.showInventoryButton, def.showInventoryButton, v -> cfg.showInventoryButton = v)
                 .description("Show the FilterDrop button in the player inventory.")
-                .build())
-            .option(Options.ofEnum("Inventory Button List",
-                () -> cfg.inventoryButtonList, def.inventoryButtonList, v -> cfg.inventoryButtonList = v,
-                InventoryButtonList.class)
-                .description("Choose which list and filter mode the inventory button and keybind use. PRIORITY works without the hold key or its toggle.")
                 .build())
             .build();
 
@@ -126,47 +117,71 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                 .build())
             .build();
 
-        final OptionGroup listGroup = OptionGroup.builder("Filter List")
-            .option(Options.ofSelectionList("Filtered Items & Tags",
-                () -> cfg.filterList, new ArrayList<>(def.filterList), v -> cfg.filterList = new ArrayList<>(v),
-                FilterEntries.INSTANCE)
-                .description("Choose items, tags, Hoplite Legendaries, or Hoplite Items. Use minecraft:player_head for all player heads.")
-                .noSpaces()
+        final OptionGroup listGroup = OptionGroup.builder("List Saves")
+            .option(Options.ofString("Active Save",
+                () -> cfg.activeListSave, def.activeListSave, v -> cfg.activeListSave = v)
+                .visibility(() -> false)
                 .build())
-            .option(Options.ofButton("Prefill Hoplite-Style Items", () -> applyHoplitePreset(cfg))
-                .description("Adds junk items to drop in Blacklist mode, or gear, healing, player heads, and both Hoplite groups to keep in Whitelist mode.")
-                .build())
-            .option(Options.ofButton("Clear Filter List", () -> applyPreset(cfg, List.of()))
-                .description("Clears all items and tags from the filter list.")
-                .build())
-            .build();
-
-        final OptionGroup priorityGroup = OptionGroup.builder("Priority List")
-            .option(Options.ofBoolean("Enable Priority List",
-                () -> cfg.priorityEnabled, def.priorityEnabled, v -> cfg.priorityEnabled = v)
-                .description("Enable the Priority List for automatic pickup filtering.")
-                .build())
-            .option(Options.ofBoolean("Invert Priority List",
-                () -> cfg.invertPriorityList, def.invertPriorityList, v -> cfg.invertPriorityList = v)
-                .description("Use the Priority List by default and switch to the regular list while the key is held.")
-                .build())
-            .option(Options.ofKeybind("Hold to Switch Filter Lists", FilterDropClient.HOLD_PRIORITY_KEY)
-                .description("Switch to the other list while held. Unbound by default.")
-                .build())
-            .option(Options.ofEnum("Priority Filter Mode",
-                () -> cfg.priorityMode, def.priorityMode, v -> cfg.priorityMode = v, FilterMode.class)
-                .description("BLACKLIST drops listed items. WHITELIST keeps listed items and drops everything else.")
-                .build())
-            .option(Options.ofSelectionList("Priority Items & Tags",
-                () -> cfg.priorityList, new ArrayList<>(def.priorityList), v -> cfg.priorityList = new ArrayList<>(v),
-                FilterEntries.INSTANCE)
-                .noSpaces()
+            .option(Options.ofPageList("Saves",
+                () -> cfg.listSaves, new ArrayList<>(def.listSaves), v -> cfg.listSaves = new ArrayList<>(v))
+                .newEntryName(FilterDropConfig.LIST_SAVE_PREFIX)
+                .options(save -> List.of(
+                    Options.ofBoolean("Active",
+                        () -> save.equals(cfg.activeSave()), false, v -> {
+                            if (v) {
+                                cfg.activeListSave = save;
+                            }
+                        })
+                        .description("Use this save for automatic drops, the inventory button, and the Filter Inventory key. Turn on another save to switch, or use the Next and Previous List Save keybinds.")
+                        .build(),
+                    Options.ofEnum("Filter Mode",
+                        () -> cfg.saveMode(save), FilterMode.BLACKLIST,
+                        v -> cfg.listSaveModes.put(save, v), FilterMode.class)
+                        .description("BLACKLIST drops items matching the list. WHITELIST (inverted) keeps items matching the list and drops everything else.")
+                        .build(),
+                    Options.ofSelectionList("Filtered Items & Tags",
+                        () -> cfg.saveEntries(save), new ArrayList<>(),
+                        v -> cfg.listSaveEntries.put(save, new ArrayList<>(v)), FilterEntries.INSTANCE)
+                        .description("Choose items, tags, Hoplite Legendaries, or Hoplite Items. Use minecraft:player_head for all player heads.")
+                        .noSpaces()
+                        .build(),
+                    Options.ofButton("Prefill Hoplite-Style Items", () -> applyHoplitePreset(cfg, save))
+                        .description("Fills this save for its Filter Mode: junk items to drop in Blacklist mode, or gear, healing, player heads, and both Hoplite groups to keep in Whitelist mode.")
+                        .build(),
+                    Options.ofButton("Clear Filter List", () -> applyPreset(cfg, save, List.of()))
+                        .description("Clears all items and tags from this save.")
+                        .build()
+                ))
+                .onRemoved(save -> {
+                    cfg.listSaveModes.remove(save);
+                    cfg.listSaveEntries.remove(save);
+                })
+                .onRenamed((from, to) -> {
+                    FilterMode mode = cfg.listSaveModes.remove(from);
+                    if (mode != null) {
+                        cfg.listSaveModes.put(to, mode);
+                    }
+                    List<String> entries = cfg.listSaveEntries.remove(from);
+                    if (entries != null) {
+                        cfg.listSaveEntries.put(to, entries);
+                    }
+                    if (from.equals(cfg.activeListSave)) {
+                        cfg.activeListSave = to;
+                    }
+                })
+                .description("Each save has its own filter mode and item list. Add saves (Save 1, Save 2, ...), open one to edit it, and mark one Active. Bind Next List Save or Previous List Save in the Keybinds tab to switch saves in game.")
                 .build())
             .build();
 
         final OptionGroup keybindsGroup = OptionGroup.builder("Keybinds")
             .option(Options.ofKeybind("Filter Inventory", FilterDropClient.FILTER_INVENTORY_KEY)
                 .description("Queue matching inventory and hotbar stacks using the Inventory Button List and configured delays. Unbound by default.")
+                .build())
+            .option(Options.ofKeybind("Next List Save", FilterDropClient.NEXT_SAVE_KEY)
+                .description("Switch to the next list save. Unbound by default.")
+                .build())
+            .option(Options.ofKeybind("Previous List Save", FilterDropClient.PREVIOUS_SAVE_KEY)
+                .description("Switch to the previous list save. Unbound by default.")
                 .build())
             .option(Options.ofKeybind("Toggle FilterDrop", FilterDropClient.TOGGLE_KEY)
                 .description("Keybind to toggle FilterDrop on or off. Unbound by default.")
@@ -182,24 +197,22 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
         return Config.builder()
             .path(PathUtils.ofConfigDir("filterdrop"))
             .category(Category.builder("General").group(general).group(inventoryButton).group(duplicatesGroup).build())
-            .category(Category.builder("Filter List").group(listGroup).build())
-            .category(Category.builder("Priority List").group(priorityGroup).build())
+            .category(Category.builder("List Saves").group(listGroup).build())
             .category(Category.builder("Advanced").group(advanced).build())
             .category(Category.builder("Delays").group(delaysGroup).build())
             .category(Category.builder("Keybinds").group(keybindsGroup).build())
             .build();
     }
 
-    private static void applyHoplitePreset(FilterDropConfig cfg) {
-        List<String> preset = cfg.filterMode == FilterMode.WHITELIST
+    private static void applyHoplitePreset(FilterDropConfig cfg, String save) {
+        List<String> preset = cfg.saveMode(save) == FilterMode.WHITELIST
             ? FilterDropConfig.HOPLITE_WHITELIST_PRESET
             : FilterDropConfig.HOPLITE_BLACKLIST_PRESET;
-        applyPreset(cfg, preset);
+        applyPreset(cfg, save, preset);
     }
 
-    private static void applyPreset(FilterDropConfig cfg, List<String> preset) {
-        cfg.filterList.clear();
-        cfg.filterList.addAll(preset);
+    private static void applyPreset(FilterDropConfig cfg, String save, List<String> preset) {
+        cfg.listSaveEntries.put(save, new ArrayList<>(preset));
         Config walkConfig = FilterDropClient.getConfig();
         if (walkConfig != null) {
             walkConfig.saveAndNotify();

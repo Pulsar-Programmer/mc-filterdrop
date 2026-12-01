@@ -10,6 +10,10 @@ public class FilterDropConfig {
     // Retain the original key and its broad matching behavior in saved filter lists.
     public static final String SERVER_CUSTOM_ENTRY = "filterdrop:hoplite_legendary";
 
+    public static final String LIST_SAVE_PREFIX = "Save";
+
+    public static final String DEFAULT_LIST_SAVE = LIST_SAVE_PREFIX + " 1";
+
     public static final List<String> HOPLITE_BLACKLIST_PRESET = List.of(
         "#minecraft:flowers",
         "#minecraft:saplings",
@@ -88,8 +92,6 @@ public class FilterDropConfig {
 
     public boolean showInventoryButton = true;
 
-    public InventoryButtonList inventoryButtonList = InventoryButtonList.REGULAR;
-
     /** When true, only items picked up from the ground are dropped. */
     public boolean onlyDropPickedUp = true;
 
@@ -100,25 +102,23 @@ public class FilterDropConfig {
 
     public boolean dropMergedDuplicates = false;
 
-    public boolean priorityEnabled = false;
+    /** Names of the saved filter lists, in cycling order. */
+    public List<String> listSaves = new ArrayList<>(List.of(DEFAULT_LIST_SAVE));
 
-    public boolean invertPriorityList = false;
+    /** The list save used for automatic drops, the inventory button, and the Filter Inventory key. */
+    public String activeListSave = DEFAULT_LIST_SAVE;
 
-    public FilterMode priorityMode = FilterMode.BLACKLIST;
+    /** Per-save filter mode: BLACKLIST drops listed items, WHITELIST keeps listed items and drops others. */
+    public Map<String, FilterMode> listSaveModes = new HashMap<>();
 
-    public List<String> priorityList = new ArrayList<>();
-
-    /** Whether the list acts as a blacklist (drop listed) or whitelist (keep listed, drop others). */
-    public FilterMode filterMode = FilterMode.BLACKLIST;
+    /** Per-save item IDs (e.g. minecraft:dirt), item tags (e.g. #minecraft:flowers), and special entries. */
+    public Map<String, List<String>> listSaveEntries = new HashMap<>();
 
     /** Delay in seconds after an item is detected/picked up before it is dropped (0 = instant). */
     public double pickupDelaySeconds = 0.0;
 
     /** Delay in seconds after dropping an item before the next item can be dropped (0 = instant). */
     public double dropCooldownSeconds = 0.0;
-
-    /** Item IDs (e.g. minecraft:dirt), item tags (e.g. #minecraft:flowers), and special entries. */
-    public List<String> filterList = new ArrayList<>();
 
     /** Default duplicate handling for tools and optionally weapons. */
     public DuplicateToolMode duplicateToolMode = DuplicateToolMode.OFF;
@@ -135,4 +135,31 @@ public class FilterDropConfig {
 
     /** Per-entry pickup drop delay in seconds, keyed by the entry in {@link #itemDelayEntries}. */
     public Map<String, Double> itemDelaySeconds = new HashMap<>();
+
+    /** Returns the active list save, falling back to the first save, or null when none exist. */
+    public String activeSave() {
+        if (listSaves.contains(activeListSave)) {
+            return activeListSave;
+        }
+        return listSaves.isEmpty() ? null : listSaves.get(0);
+    }
+
+    public FilterMode saveMode(String save) {
+        return save == null ? FilterMode.BLACKLIST : listSaveModes.getOrDefault(save, FilterMode.BLACKLIST);
+    }
+
+    public List<String> saveEntries(String save) {
+        return save == null ? new ArrayList<>() : listSaveEntries.computeIfAbsent(save, k -> new ArrayList<>());
+    }
+
+    /** Moves the active save forward or backward through {@link #listSaves}, wrapping around. */
+    public String cycleSave(int direction) {
+        if (listSaves.isEmpty()) {
+            return null;
+        }
+        int size = listSaves.size();
+        int index = Math.max(0, listSaves.indexOf(activeSave()));
+        activeListSave = listSaves.get(Math.floorMod(index + direction, size));
+        return activeListSave;
+    }
 }

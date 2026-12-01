@@ -7,7 +7,7 @@ A client-side Fabric mod for Minecraft 26.3 that automatically drops filtered it
 ## Features
 
 - **Enable / Disable Toggle** via WalksyLib & Mod Menu
-- **Blacklist / Whitelist Mode**: Drop listed items (Blacklist) or keep only listed items and drop everything else (Whitelist / inverted)
+- **Blacklist / Whitelist Mode** (per list save): Drop listed items (Blacklist) or keep only listed items and drop everything else (Whitelist / inverted)
 - **Items & Tags Support**: Filter individual item IDs (e.g. `minecraft:rotten_flesh`) or item tags (e.g. `#minecraft:flowers`, `#minecraft:saplings`)
 - **Hoplite-Style Preset**: One-click prefill button for common Hoplite/UHC clutter items and tags
 - **Configurable Delays**:
@@ -16,8 +16,8 @@ A client-side Fabric mod for Minecraft 26.3 that automatically drops filtered it
   - **Per-Item Drop Delays**: Override the pickup drop delay for specific items or tags (exact items take priority over tags)
 - **Duplicate Handling** drops extra copies of tools and optionally weapons. With Only Drop Picked Up Items off, it also checks items already in your inventory.
   - Set any item to `OFF`, `IDENTICAL` (matches item data and ignores durability and anvil cost), or `SAME_ITEM` (matches the base item type).
-- **Priority List** has its own blacklist or whitelist and takes over while its assigned key is held. Enable it and bind a key in the Priority List tab. Turn on **Invert Priority List** to use the Priority List by default and switch to the regular list while holding the key.
-- **Filter Inventory** queues matching inventory and hotbar stacks using the Inventory Button List and the configured delays. Set the optional shortcut in FilterDrop's **Keybinds** tab to use it from gameplay or the player inventory.
+- **List Saves**: Keep as many filter lists as you like (Save 1, Save 2, Save 3, ...), each with its own blacklist or whitelist mode and items. Mark one **Active** in the List Saves tab, or bind **Next List Save** / **Previous List Save** in the Keybinds tab (unbound by default) to switch in game. Existing regular and Priority lists are migrated to Save 1 and Save 2.
+- **Filter Inventory** queues matching inventory and hotbar stacks using the active list save and the configured delays. Set the optional shortcut in FilterDrop's **Keybinds** tab to use it from gameplay or the player inventory.
 - **Advanced** has optional settings to drop only the newly picked up amount when it joins an existing stack. Automatic drops also work while the player inventory is open.
 
 ## Dependencies

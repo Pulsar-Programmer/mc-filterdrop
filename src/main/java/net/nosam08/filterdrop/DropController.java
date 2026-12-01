@@ -11,7 +11,6 @@ import net.minecraft.world.item.ItemStack;
 import net.nosam08.filterdrop.config.DuplicateToolMode;
 import net.nosam08.filterdrop.config.FilterDropConfig;
 import net.nosam08.filterdrop.config.FilterMode;
-import net.nosam08.filterdrop.config.InventoryButtonList;
 
 /** Tracks ground pickups and drops items from the player's inventory after configured delays. */
 public final class DropController {
@@ -54,7 +53,7 @@ public final class DropController {
         }
 
         ensureSnapshot(player);
-        FilterMode mode = selectFilter(cfg, cfg.inventoryButtonList == InventoryButtonList.PRIORITY);
+        FilterMode mode = selectFilter(cfg);
         long now = System.nanoTime();
         for (int id = InventoryMenu.INV_SLOT_START; id < InventoryMenu.USE_ROW_SLOT_END; id++) {
             updateSlot(id, player.inventoryMenu.getSlot(id).getItem());
@@ -75,7 +74,7 @@ public final class DropController {
         recentPickups.add(new Pickup(stack, amount));
     }
 
-    public void onClientTick(Minecraft client, boolean priorityHeld, boolean bypassHeld) {
+    public void onClientTick(Minecraft client, boolean bypassHeld) {
         FilterDropConfig cfg = FilterDropClient.CONFIG;
         LocalPlayer player = client.player;
         if (client.gameMode == null || client.level == null || player == null) {
@@ -107,8 +106,7 @@ public final class DropController {
         }
         if (active) {
             recentPickups.removeIf(pickup -> pickup.remaining == 0);
-            boolean usePriority = cfg.priorityEnabled && (priorityHeld != cfg.invertPriorityList);
-            FilterMode mode = selectFilter(cfg, usePriority);
+            FilterMode mode = selectFilter(cfg);
             queueDrops(cfg, mode, now, bypassHeld);
         }
         if (inventoryAvailable) {
@@ -116,9 +114,10 @@ public final class DropController {
         }
     }
 
-    private FilterMode selectFilter(FilterDropConfig cfg, boolean usePriority) {
-        matcher.updateIfNeeded(usePriority ? cfg.priorityList : cfg.filterList);
-        return usePriority ? cfg.priorityMode : cfg.filterMode;
+    private FilterMode selectFilter(FilterDropConfig cfg) {
+        String save = cfg.activeSave();
+        matcher.updateIfNeeded(save == null ? List.of() : cfg.listSaveEntries.get(save));
+        return cfg.saveMode(save);
     }
 
     private static boolean canTrack(LocalPlayer player) {
