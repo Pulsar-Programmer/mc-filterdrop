@@ -4,9 +4,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.nosam08.filterdrop.HopliteItems;
 
 public class FilterDropConfig {
-    public static final String HOPLITE_LEGENDARY_ENTRY = "filterdrop:hoplite_legendary";
+    // Retain the original key and its broad matching behavior in saved filter lists.
+    public static final String SERVER_CUSTOM_ENTRY = "filterdrop:hoplite_legendary";
 
     public static final List<String> HOPLITE_BLACKLIST_PRESET = List.of(
         "#minecraft:flowers",
@@ -35,7 +37,8 @@ public class FilterDropConfig {
     );
 
     public static final List<String> HOPLITE_WHITELIST_PRESET = List.of(
-        HOPLITE_LEGENDARY_ENTRY,
+        HopliteItems.Group.LEGENDARIES.entry(),
+        HopliteItems.Group.ITEMS.entry(),
         "minecraft:player_head",
         "#minecraft:swords",
         "#minecraft:axes",
@@ -127,7 +130,7 @@ public class FilterDropConfig {
 
     public Map<String, DuplicateToolMode> duplicateItemModes = new HashMap<>();
 
-    /** Items / tags that override {@link #pickupDelaySeconds} (one config page per entry). */
+    /** Items, tags, and special groups that override {@link #pickupDelaySeconds}. */
     public List<String> itemDelayEntries = new ArrayList<>();
 
     /** Per-entry pickup drop delay in seconds, keyed by the entry in {@link #itemDelayEntries}. */

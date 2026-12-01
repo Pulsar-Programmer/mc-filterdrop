@@ -12,13 +12,15 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
+import net.nosam08.filterdrop.HopliteItems;
 
 /**
  * Provides vanilla/modded items, meaningful item-category tags ({@code #namespace:tag}), and
  * special filter entries for WalksyLib's selection list picker, while still allowing custom entries.
  */
 public final class FilterEntries implements ListEntries {
-    public static final FilterEntries INSTANCE = new FilterEntries();
+    public static final FilterEntries INSTANCE = new FilterEntries(true);
+    public static final FilterEntries WITHOUT_TAGS = new FilterEntries(false);
 
     private static final Set<String> EXCLUDED_TAG_PATHS = Set.of(
         "beacon_payment_items",
@@ -51,19 +53,24 @@ public final class FilterEntries implements ListEntries {
     );
 
     private final ListEntries items = ListEntries.items();
+    private final boolean includeTags;
 
-    private FilterEntries() {
+    private FilterEntries(boolean includeTags) {
+        this.includeTags = includeTags;
     }
 
     @Override
     public List<String> values() {
         List<String> combined = new ArrayList<>();
-        combined.add(FilterDropConfig.HOPLITE_LEGENDARY_ENTRY);
-        BuiltInRegistries.ITEM.getTags()
-            .filter(named -> named.size() > 0 && isSensibleItemTag(named.key().location()))
-            .map(named -> "#" + named.key().location())
-            .sorted()
-            .forEach(combined::add);
+        combined.add(HopliteItems.Group.LEGENDARIES.entry());
+        combined.add(HopliteItems.Group.ITEMS.entry());
+        if (includeTags) {
+            BuiltInRegistries.ITEM.getTags()
+                .filter(named -> named.size() > 0 && isSensibleItemTag(named.key().location()))
+                .map(named -> "#" + named.key().location())
+                .sorted()
+                .forEach(combined::add);
+        }
         combined.addAll(items.values());
         return combined;
     }
@@ -82,8 +89,12 @@ public final class FilterEntries implements ListEntries {
 
     @Override
     public String label(String value) {
-        if (Objects.equals(value, FilterDropConfig.HOPLITE_LEGENDARY_ENTRY)) {
-            return "Special: Hoplite / Custom Legendaries";
+        HopliteItems.Group group = HopliteItems.Group.fromEntry(value);
+        if (group != null) {
+            return group == HopliteItems.Group.LEGENDARIES ? "Hoplite Legendaries" : "Hoplite Items";
+        }
+        if (Objects.equals(value, FilterDropConfig.SERVER_CUSTOM_ENTRY)) {
+            return "Server Custom Items (Legacy)";
         }
         if (value != null && value.startsWith("#")) {
             return "Tag: " + value;
@@ -93,7 +104,11 @@ public final class FilterEntries implements ListEntries {
 
     @Override
     public ListIcon icon(String value) {
-        if (Objects.equals(value, FilterDropConfig.HOPLITE_LEGENDARY_ENTRY)) {
+        HopliteItems.Group group = HopliteItems.Group.fromEntry(value);
+        if (group == HopliteItems.Group.ITEMS) {
+            return items.icon("minecraft:iron_pickaxe");
+        }
+        if (group == HopliteItems.Group.LEGENDARIES || Objects.equals(value, FilterDropConfig.SERVER_CUSTOM_ENTRY)) {
             return items.icon("minecraft:nether_star");
         }
         if (value != null && value.startsWith("#")) {
@@ -112,6 +127,6 @@ public final class FilterEntries implements ListEntries {
 
     @Override
     public boolean allowsCustom() {
-        return true;
+        return includeTags;
     }
 }

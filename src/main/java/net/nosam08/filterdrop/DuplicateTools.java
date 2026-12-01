@@ -46,6 +46,10 @@ public final class DuplicateTools {
     }
 
     public static DuplicateToolMode modeFor(ItemStack stack, FilterDropConfig cfg) {
+        HopliteItems.Group group = configuredHopliteGroup(stack, cfg);
+        if (group != null) {
+            return cfg.duplicateItemModes.getOrDefault(group.entry(), DuplicateToolMode.OFF);
+        }
         Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         String entry = itemId.toString();
         if (cfg.duplicateItemEntries.contains(entry)) {
@@ -67,13 +71,23 @@ public final class DuplicateTools {
         return includeWeapons && (WEAPON_ITEMS.contains(stack.getItem()) || hasAnyTag(stack, WEAPON_TAGS));
     }
 
-    public static boolean isDuplicate(ItemStack a, ItemStack b, DuplicateToolMode mode) {
+    private static HopliteItems.Group configuredHopliteGroup(ItemStack stack, FilterDropConfig cfg) {
+        if (!cfg.duplicateItemEntries.contains(HopliteItems.Group.LEGENDARIES.entry())
+            && !cfg.duplicateItemEntries.contains(HopliteItems.Group.ITEMS.entry())) {
+            return null;
+        }
+        HopliteItems.Group group = HopliteItems.groupOf(stack);
+        return group != null && cfg.duplicateItemEntries.contains(group.entry()) ? group : null;
+    }
+
+    public static boolean isDuplicate(ItemStack a, ItemStack b, DuplicateToolMode mode, FilterDropConfig cfg) {
         if (a.isEmpty() || b.isEmpty() || a.getItem() != b.getItem()) {
             return false;
         }
         return switch (mode) {
             case OFF -> false;
-            case SAME_ITEM -> true;
+            case SAME_ITEM -> configuredHopliteGroup(a, cfg) == null
+                || HopliteItems.itemName(a).equals(HopliteItems.itemName(b));
             case IDENTICAL -> ItemStack.isSameItemSameComponents(normalize(a), normalize(b));
         };
     }

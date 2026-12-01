@@ -206,7 +206,7 @@ public final class DropController {
                         if (cfg.dropMergedDuplicates) {
                             dropCounts[id] = state.pickedUp;
                         }
-                    } else if (hasKeptCopy(id, duplicateMode, dropCounts)) {
+                    } else if (hasKeptCopy(id, duplicateMode, dropCounts, cfg)) {
                         dropCounts[id] = state.stack.getCount();
                     }
                 }
@@ -232,7 +232,7 @@ public final class DropController {
         return slots[id].pickedUp > 0 || (!cfg.onlyDropPickedUp && id != InventoryMenu.SHIELD_SLOT);
     }
 
-    private boolean hasKeptCopy(int id, DuplicateToolMode mode, int[] dropCounts) {
+    private boolean hasKeptCopy(int id, DuplicateToolMode mode, int[] dropCounts, FilterDropConfig cfg) {
         SlotState target = slots[id];
         boolean targetHasOldItems = target.stack.getCount() > target.pickedUp;
         for (int otherId = InventoryMenu.INV_SLOT_START; otherId <= InventoryMenu.SHIELD_SLOT; otherId++) {
@@ -243,7 +243,7 @@ public final class DropController {
             boolean otherHasOldItems = other.stack.getCount() > other.pickedUp;
             boolean preferOther = otherHasOldItems != targetHasOldItems ? otherHasOldItems
                 : retentionOrder(otherId) < retentionOrder(id);
-            if (preferOther && DuplicateTools.isDuplicate(target.stack, other.stack, mode)) {
+            if (preferOther && DuplicateTools.isDuplicate(target.stack, other.stack, mode, cfg)) {
                 return true;
             }
         }

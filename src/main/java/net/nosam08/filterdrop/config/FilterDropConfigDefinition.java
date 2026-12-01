@@ -8,7 +8,6 @@ import main.walksy.lib.api.config.PathUtils;
 import main.walksy.lib.api.config.option.Category;
 import main.walksy.lib.api.config.option.OptionGroup;
 import main.walksy.lib.api.config.option.Options;
-import main.walksy.lib.api.config.value.ListEntries;
 import net.nosam08.filterdrop.FilterDropClient;
 
 public class FilterDropConfigDefinition implements WalksyLibConfig {
@@ -82,13 +81,13 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .option(Options.ofPageList("Per-Item Duplicate Rules",
                 () -> cfg.duplicateItemEntries, new ArrayList<>(def.duplicateItemEntries),
                 v -> cfg.duplicateItemEntries = new ArrayList<>(v))
-                .entries(ListEntries.items())
+                .entries(FilterEntries.WITHOUT_TAGS)
                 .noSpaces()
                 .options(entry -> List.of(
                     Options.ofEnum("Duplicate Handling",
                         () -> cfg.duplicateItemModes.getOrDefault(entry, DuplicateToolMode.OFF),
                         DuplicateToolMode.OFF, v -> cfg.duplicateItemModes.put(entry, v), DuplicateToolMode.class)
-                        .description("OFF keeps duplicates under this rule. IDENTICAL compares item data. SAME_ITEM compares only the base item type.")
+                        .description("OFF keeps duplicates under this rule. IDENTICAL compares item data. SAME_ITEM compares the base item type, plus the craft name for Hoplite group rules.")
                         .build()
                 ))
                 .onRemoved(entry -> cfg.duplicateItemModes.remove(entry))
@@ -98,7 +97,7 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                         cfg.duplicateItemModes.put(to, mode);
                     }
                 })
-                .description("Set a duplicate rule for any item, including non-tools. For example, set Player Head to OFF to keep it from being dropped as a duplicate.")
+                .description("Set a duplicate rule for an item or Hoplite group. Hoplite group rules take priority over base item rules.")
                 .build())
             .build();
 
@@ -123,7 +122,7 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
                         cfg.itemDelaySeconds.put(to, seconds);
                     }
                 })
-                .description("Give specific items or tags their own pickup drop delay. Add an item (e.g. minecraft:cobblestone) or tag (e.g. #minecraft:flowers), then open its page to set the delay. Exact items take priority over tags; anything not listed uses Pickup Drop Delay.")
+                .description("Set a pickup drop delay for an item, tag, or Hoplite group. Hoplite groups take priority over base items, then tags. Other items use Pickup Drop Delay.")
                 .build())
             .build();
 
@@ -131,11 +130,11 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .option(Options.ofSelectionList("Filtered Items & Tags",
                 () -> cfg.filterList, new ArrayList<>(def.filterList), v -> cfg.filterList = new ArrayList<>(v),
                 FilterEntries.INSTANCE)
-                .description("Items (e.g. minecraft:dirt), item tags (e.g. #minecraft:flowers), and special entries (filterdrop:hoplite_legendary). Use minecraft:player_head for all player heads.")
+                .description("Choose items, tags, Hoplite Legendaries, or Hoplite Items. Use minecraft:player_head for all player heads.")
                 .noSpaces()
                 .build())
             .option(Options.ofButton("Prefill Hoplite-Style Items", () -> applyHoplitePreset(cfg))
-                .description("Populates the list for your current Filter Mode: junk items to drop in Blacklist mode, or gear, healing, player heads, and legendaries to keep in Whitelist mode.")
+                .description("Adds junk items to drop in Blacklist mode, or gear, healing, player heads, and both Hoplite groups to keep in Whitelist mode.")
                 .build())
             .option(Options.ofButton("Clear Filter List", () -> applyPreset(cfg, List.of()))
                 .description("Clears all items and tags from the filter list.")
