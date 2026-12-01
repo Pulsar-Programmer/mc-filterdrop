@@ -41,7 +41,11 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
         final OptionGroup inventoryButton = OptionGroup.builder("Inventory Button")
             .option(Options.ofBoolean("Show Inventory Button",
                 () -> cfg.showInventoryButton, def.showInventoryButton, v -> cfg.showInventoryButton = v)
-                .description("Show the FilterDrop button in the player inventory.")
+                .description("Show the Filter Inventory button in the player inventory.")
+                .build())
+            .option(Options.ofBoolean("Show Drop Duplicates Button",
+                () -> cfg.showDuplicatesButton, def.showDuplicatesButton, v -> cfg.showDuplicatesButton = v)
+                .description("Show the Drop Duplicates button next to the Filter Inventory button.")
                 .build())
             .build();
 
@@ -175,7 +179,10 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
 
         final OptionGroup keybindsGroup = OptionGroup.builder("Keybinds")
             .option(Options.ofKeybind("Filter Inventory", FilterDropClient.FILTER_INVENTORY_KEY)
-                .description("Queue matching inventory and hotbar stacks using the Inventory Button List and configured delays. Unbound by default.")
+                .description("Queue matching inventory and hotbar stacks using the active list save and configured delays. Unbound by default.")
+                .build())
+            .option(Options.ofKeybind("Drop Duplicates", FilterDropClient.DROP_DUPLICATES_KEY)
+                .description("Queue inventory and hotbar stacks that duplicate an item you carry, using the duplicate rules and configured delays. Offhand, armor, and hotbar copies are kept first. Unbound by default.")
                 .build())
             .option(Options.ofKeybind("Next List Save", FilterDropClient.NEXT_SAVE_KEY)
                 .description("Switch to the next list save. Unbound by default.")

@@ -18,6 +18,7 @@ A client-side Fabric mod for Minecraft 26.3 that automatically drops filtered it
   - Set any item to `OFF`, `IDENTICAL` (matches item data and ignores durability and anvil cost), or `SAME_ITEM` (matches the base item type).
 - **List Saves**: Keep as many filter lists as you like (Save 1, Save 2, Save 3, ...), each with its own blacklist or whitelist mode and items. Mark one **Active** in the List Saves tab, or bind **Next List Save** / **Previous List Save** in the Keybinds tab (unbound by default) to switch in game. Existing regular and Priority lists are migrated to Save 1 and Save 2.
 - **Filter Inventory** queues matching inventory and hotbar stacks using the active list save and the configured delays. Set the optional shortcut in FilterDrop's **Keybinds** tab to use it from gameplay or the player inventory.
+- **Drop Duplicates** has its own inventory button beside Filter Inventory and an optional shortcut in the **Keybinds** tab. It queues inventory and hotbar stacks that duplicate an item you carry, using the duplicate rules and configured delays. Offhand, armor, and hotbar copies are kept before storage copies.
 - **Advanced** has optional settings to drop only the newly picked up amount when it joins an existing stack. Automatic drops also work while the player inventory is open.
 
 ## Dependencies

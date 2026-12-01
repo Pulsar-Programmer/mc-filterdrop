@@ -1,6 +1,7 @@
 package net.nosam08.filterdrop;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -46,22 +47,70 @@ public final class DropController {
 
     public void filterInventory(Minecraft client) {
         FilterDropConfig cfg = FilterDropClient.CONFIG;
-        LocalPlayer player = client.player;
-        if (client.gameMode == null || client.level == null || player == null || !canTrack(player)
-            || player.containerMenu != player.inventoryMenu || !canThrowFromInventory(player)) {
+        if (!prepareManualQueue(client)) {
             return;
         }
 
-        ensureSnapshot(player);
         FilterMode mode = selectFilter(cfg);
         long now = System.nanoTime();
         for (int id = InventoryMenu.INV_SLOT_START; id < InventoryMenu.USE_ROW_SLOT_END; id++) {
-            updateSlot(id, player.inventoryMenu.getSlot(id).getItem());
-            SlotState state = slots[id];
-            if (matcher.shouldDrop(state.stack, mode) && state.stack.getCount() > state.manualQueuedCount) {
-                state.manualQueuedCount = state.stack.getCount();
-                state.manualQueuedAt = now;
+            if (matcher.shouldDrop(slots[id].stack, mode)) {
+                queueManualDrop(slots[id], now);
             }
+        }
+    }
+
+    /**
+     * Queues every inventory and hotbar stack that duplicates another item the player carries,
+     * using the duplicate rules. The offhand, armor, then hotbar copies are kept before storage.
+     */
+    public void dropDuplicates(Minecraft client) {
+        FilterDropConfig cfg = FilterDropClient.CONFIG;
+        if (!prepareManualQueue(client)) {
+            return;
+        }
+
+        List<Integer> order = new ArrayList<>();
+        for (int id = InventoryMenu.INV_SLOT_START; id <= InventoryMenu.SHIELD_SLOT; id++) {
+            order.add(id);
+        }
+        order.sort(Comparator.comparingInt(DropController::retentionOrder));
+
+        long now = System.nanoTime();
+        List<ItemStack> kept = new ArrayList<>();
+        for (int id : order) {
+            ItemStack stack = slots[id].stack;
+            if (stack.isEmpty()) {
+                continue;
+            }
+            DuplicateToolMode mode = DuplicateTools.modeFor(stack, cfg);
+            boolean droppable = id >= InventoryMenu.INV_SLOT_START && id < InventoryMenu.USE_ROW_SLOT_END;
+            if (droppable && mode != DuplicateToolMode.OFF
+                && kept.stream().anyMatch(other -> DuplicateTools.isDuplicate(stack, other, mode, cfg))) {
+                queueManualDrop(slots[id], now);
+            } else {
+                kept.add(stack);
+            }
+        }
+    }
+
+    private boolean prepareManualQueue(Minecraft client) {
+        LocalPlayer player = client.player;
+        if (client.gameMode == null || client.level == null || player == null || !canTrack(player)
+            || player.containerMenu != player.inventoryMenu || !canThrowFromInventory(player)) {
+            return false;
+        }
+        ensureSnapshot(player);
+        for (int id = InventoryMenu.INV_SLOT_START; id <= InventoryMenu.SHIELD_SLOT; id++) {
+            updateSlot(id, player.inventoryMenu.getSlot(id).getItem());
+        }
+        return true;
+    }
+
+    private static void queueManualDrop(SlotState state, long now) {
+        if (state.stack.getCount() > state.manualQueuedCount) {
+            state.manualQueuedCount = state.stack.getCount();
+            state.manualQueuedAt = now;
         }
     }
 

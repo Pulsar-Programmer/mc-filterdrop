@@ -2,6 +2,7 @@ Unreleased
 - Replace the regular and Priority lists with list saves. Add as many saves as you need (Save 1, Save 2, ...), each with its own filter mode and items, and pick the active one in the List Saves tab.
 - Add optional Next List Save and Previous List Save keybinds, unbound by default.
 - Existing configs move the regular list to Save 1 and the Priority List to Save 2.
+- Add a Drop Duplicates inventory button beside Filter Inventory and an optional Drop Duplicates keybind, unbound by default. It queues duplicate inventory and hotbar stacks under the duplicate rules and keeps offhand, armor, and hotbar copies first.
 
 1.3.0+26.3
 - Add a Filter Inventory button and an optional keybind that queue matching inventory and hotbar stacks using the selected list. Both honor the pickup delay, per-item overrides, and between-drops cooldown.

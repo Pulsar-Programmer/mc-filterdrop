@@ -19,7 +19,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(InventoryScreen.class)
 abstract class InventoryScreenMixin extends AbstractRecipeBookScreen<InventoryMenu> {
     @Unique
+    private static final int FILTERDROP$BUTTON_GAP = 2;
+
+    @Unique
     private Button filterdrop$filterButton;
+
+    @Unique
+    private Button filterdrop$duplicatesButton;
 
     protected InventoryScreenMixin(InventoryMenu menu, RecipeBookComponent<?> recipeBook,
                                    Inventory inventory, Component title) {
@@ -29,13 +35,21 @@ abstract class InventoryScreenMixin extends AbstractRecipeBookScreen<InventoryMe
     @Inject(method = "init", at = @At("RETURN"))
     private void filterdrop$addFilterButton(CallbackInfo ci) {
         filterdrop$filterButton = null;
+        filterdrop$duplicatesButton = null;
         if (minecraft.player.hasInfiniteMaterials() || minecraft.player.isSpectator()) {
             return;
         }
         filterdrop$filterButton = addRenderableWidget(
-            new FilterButton(button -> {
+            FilterButton.filterInventory(button -> {
                 if (FilterDropClient.CONFIG.showInventoryButton) {
                     FilterDropClient.filterInventory(minecraft);
+                }
+            })
+        );
+        filterdrop$duplicatesButton = addRenderableWidget(
+            FilterButton.dropDuplicates(button -> {
+                if (FilterDropClient.CONFIG.showDuplicatesButton) {
+                    FilterDropClient.dropDuplicates(minecraft);
                 }
             })
         );
@@ -53,12 +67,27 @@ abstract class InventoryScreenMixin extends AbstractRecipeBookScreen<InventoryMe
         if (filterdrop$filterButton == null) {
             return;
         }
-        int rightAlignedX = leftPos + imageWidth - filterdrop$filterButton.getWidth() - 6;
-        filterdrop$filterButton.setPosition(rightAlignedX, getRecipeBookButtonPosition().y());
         // The recipe book covers the inventory below vanilla's 379-pixel layout breakpoint.
-        filterdrop$filterButton.visible = FilterDropClient.CONFIG.showInventoryButton && (width >= 379
-            || children().stream().noneMatch(child -> child instanceof RecipeBookComponent<?> book && book.isVisible()));
-        filterdrop$filterButton.active = filterdrop$filterButton.visible
-            && menu.getCarried().isEmpty() && minecraft.player.canDropItems();
+        boolean uncovered = width >= 379
+            || children().stream().noneMatch(child -> child instanceof RecipeBookComponent<?> book && book.isVisible());
+        boolean usable = menu.getCarried().isEmpty() && minecraft.player.canDropItems();
+        int y = getRecipeBookButtonPosition().y();
+        int x = leftPos + imageWidth - 6;
+        x = filterdrop$placeButton(filterdrop$filterButton,
+            uncovered && FilterDropClient.CONFIG.showInventoryButton, usable, x, y);
+        filterdrop$placeButton(filterdrop$duplicatesButton,
+            uncovered && FilterDropClient.CONFIG.showDuplicatesButton, usable, x, y);
+    }
+
+    /** Right-aligns the button to {@code rightEdge} and returns the edge for the next button. */
+    @Unique
+    private static int filterdrop$placeButton(Button button, boolean visible, boolean usable, int rightEdge, int y) {
+        button.visible = visible;
+        button.active = visible && usable;
+        if (!visible) {
+            return rightEdge;
+        }
+        button.setPosition(rightEdge - button.getWidth(), y);
+        return rightEdge - button.getWidth() - FILTERDROP$BUTTON_GAP;
     }
 }

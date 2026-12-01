@@ -6,6 +6,9 @@
   "key.filterdrop.previous_save": "Previous List Save",
   "key.filterdrop.open_config": "Open FilterDrop Config",
   "key.filterdrop.filter_inventory": "Filter Inventory",
+  "key.filterdrop.drop_duplicates": "Drop Duplicates",
   "button.filterdrop.filter_inventory": "Filter Inventory",
-  "tooltip.filterdrop.filter_inventory": "Queue matching inventory and hotbar stacks for dropping."
+  "tooltip.filterdrop.filter_inventory": "Queue matching inventory and hotbar stacks for dropping.",
+  "button.filterdrop.drop_duplicates": "Drop Duplicates",
+  "tooltip.filterdrop.drop_duplicates": "Queue inventory and hotbar stacks that duplicate an item you carry, using the duplicate rules."
 }

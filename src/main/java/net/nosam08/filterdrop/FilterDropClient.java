@@ -62,6 +62,12 @@ public class FilterDropClient implements ClientModInitializer {
         "key.category.filterdrop.main"
     );
 
+    public static final WLKeyMapping DROP_DUPLICATES_KEY = WLKeyMapping.createLocal(
+        "key.filterdrop.drop_duplicates",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
+    );
+
     private static Config walksyConfig;
     private static final DropController DROP_CONTROLLER = new DropController();
 
@@ -70,19 +76,21 @@ public class FilterDropClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
         WalksyLibEvents.KEY_INPUT.register((key, action, scancode, modifiers) -> {
             if (action == InputConstants.PRESS) {
-                onFilterInventoryKey(InputConstants.getKey(new KeyEvent(key, scancode, modifiers)), true);
+                onInventoryActionKey(InputConstants.getKey(new KeyEvent(key, scancode, modifiers)), true);
             }
         });
         WalksyLibEvents.MOUSE_BUTTON_INPUT.register((button, action, modifiers) -> {
             if (action == InputConstants.PRESS) {
-                onFilterInventoryKey(InputConstants.Type.MOUSE.getOrCreate(button), false);
+                onInventoryActionKey(InputConstants.Type.MOUSE.getOrCreate(button), false);
             }
         });
         LOGGER.info("FilterDrop initialized.");
     }
 
-    private static void onFilterInventoryKey(InputConstants.Key key, boolean keyboard) {
-        if (FILTER_INVENTORY_KEY.isUnbound() || !FILTER_INVENTORY_KEY.currentKey().equals(key)) {
+    private static void onInventoryActionKey(InputConstants.Key key, boolean keyboard) {
+        boolean filter = isBoundTo(FILTER_INVENTORY_KEY, key);
+        boolean duplicates = isBoundTo(DROP_DUPLICATES_KEY, key);
+        if (!filter && !duplicates) {
             return;
         }
         Minecraft client = Minecraft.getInstance();
@@ -93,7 +101,16 @@ public class FilterDropClient implements ClientModInitializer {
         if (keyboard && screen != null && screen.children().stream().anyMatch(GuiEventListener::capturesInput)) {
             return;
         }
-        filterInventory(client);
+        if (filter) {
+            filterInventory(client);
+        }
+        if (duplicates) {
+            dropDuplicates(client);
+        }
+    }
+
+    private static boolean isBoundTo(WLKeyMapping mapping, InputConstants.Key key) {
+        return !mapping.isUnbound() && mapping.currentKey().equals(key);
     }
 
     private void onClientTick(Minecraft client) {
@@ -175,6 +192,10 @@ public class FilterDropClient implements ClientModInitializer {
 
     public static void filterInventory(Minecraft client) {
         DROP_CONTROLLER.filterInventory(client);
+    }
+
+    public static void dropDuplicates(Minecraft client) {
+        DROP_CONTROLLER.dropDuplicates(client);
     }
 
     public static Config getConfig() {

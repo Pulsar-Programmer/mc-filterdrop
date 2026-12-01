@@ -92,6 +92,8 @@ public class FilterDropConfig {
 
     public boolean showInventoryButton = true;
 
+    public boolean showDuplicatesButton = true;
+
     /** When true, only items picked up from the ground are dropped. */
     public boolean onlyDropPickedUp = true;
 
