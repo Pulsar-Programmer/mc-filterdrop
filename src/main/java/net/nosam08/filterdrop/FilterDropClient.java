@@ -12,12 +12,17 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.nosam08.filterdrop.config.FilterDropConfig;
+import net.nosam08.filterdrop.mixin.AbstractContainerScreenAccessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -68,6 +73,12 @@ public class FilterDropClient implements ClientModInitializer {
         "key.category.filterdrop.main"
     );
 
+    public static final WLKeyMapping ADD_HOVERED_ITEM_KEY = WLKeyMapping.createLocal(
+        "key.filterdrop.add_hovered_item",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
+    );
+
     private static Config walksyConfig;
     private static final DropController DROP_CONTROLLER = new DropController();
 
@@ -90,15 +101,25 @@ public class FilterDropClient implements ClientModInitializer {
     private static void onInventoryActionKey(InputConstants.Key key, boolean keyboard) {
         boolean filter = isBoundTo(FILTER_INVENTORY_KEY, key);
         boolean duplicates = isBoundTo(DROP_DUPLICATES_KEY, key);
-        if (!filter && !duplicates) {
+        boolean addHoveredItem = isBoundTo(ADD_HOVERED_ITEM_KEY, key);
+        if (!filter && !duplicates && !addHoveredItem) {
             return;
         }
         Minecraft client = Minecraft.getInstance();
         Screen screen = client.gui.screen();
-        if (client.gui.overlay() != null || (screen != null && !(screen instanceof InventoryScreen))) {
+        if (client.gui.overlay() != null) {
             return;
         }
         if (keyboard && screen != null && screen.children().stream().anyMatch(GuiEventListener::capturesInput)) {
+            return;
+        }
+        if (addHoveredItem && screen instanceof AbstractContainerScreen<?> container) {
+            double mouseX = client.mouseHandler.getScaledXPos(client.getWindow());
+            double mouseY = client.mouseHandler.getScaledYPos(client.getWindow());
+            Slot slot = ((AbstractContainerScreenAccessor) container).filterdrop$getHoveredSlot(mouseX, mouseY);
+            addHoveredItem(client, slot);
+        }
+        if (screen != null && !(screen instanceof InventoryScreen)) {
             return;
         }
         if (filter) {
@@ -107,6 +128,30 @@ public class FilterDropClient implements ClientModInitializer {
         if (duplicates) {
             dropDuplicates(client);
         }
+    }
+
+    private static void addHoveredItem(Minecraft client, Slot slot) {
+        if (client.player == null || slot == null || !slot.hasItem()) {
+            return;
+        }
+        String save = CONFIG.activeSave();
+        if (save == null) {
+            client.player.sendOverlayMessage(Component.translatable("message.filterdrop.no_list_saves"));
+            return;
+        }
+        ItemStack stack = slot.getItem();
+        Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        var entries = CONFIG.saveEntries(save);
+        if (entries.stream().anyMatch(entry -> entry != null && itemId.equals(Identifier.tryParse(entry.trim())))) {
+            client.player.sendOverlayMessage(Component.translatable(
+                "message.filterdrop.item_already_listed", stack.getHoverName(), save));
+            return;
+        }
+        entries.add(itemId.toString());
+        if (walksyConfig != null) {
+            walksyConfig.saveAndNotify();
+        }
+        client.player.sendOverlayMessage(Component.translatable("message.filterdrop.item_added", stack.getHoverName(), save));
     }
 
     private static boolean isBoundTo(WLKeyMapping mapping, InputConstants.Key key) {

@@ -216,6 +216,9 @@ public class FilterDropConfigDefinition implements WalksyLibConfig {
             .build();
 
         final OptionGroup keybindsGroup = OptionGroup.builder("Keybinds")
+            .option(Options.ofKeybind("Add Hovered Item to Active List", FilterDropClient.ADD_HOVERED_ITEM_KEY)
+                .description("Add the item under the cursor in an inventory or container to the active list save. Unbound by default.")
+                .build())
             .option(Options.ofKeybind("Filter Inventory", FilterDropClient.FILTER_INVENTORY_KEY)
                 .description("Queue matching inventory and hotbar stacks using the active list save and configured delays. Unbound by default.")
                 .build())
