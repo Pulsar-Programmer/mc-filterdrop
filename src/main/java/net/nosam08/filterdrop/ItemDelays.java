@@ -1,6 +1,7 @@
 package net.nosam08.filterdrop;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,8 +13,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Resolves the pickup-to-drop delay for a stack from the per-item / per-tag overrides, falling back
- * to the global delay. Exact item IDs win over tags; among tags the first listed match wins.
+ * Resolves a stack's pickup-to-drop delay. Hoplite groups take precedence over base item IDs,
+ * which in turn take precedence over tags. Among tags the first listed match wins.
  */
 public final class ItemDelays {
     private record TagDelay(TagKey<Item> tag, double seconds) {
@@ -21,6 +22,7 @@ public final class ItemDelays {
 
     private List<String> lastEntries = List.of();
     private Map<String, Double> lastDelays = Map.of();
+    private Map<HopliteItems.Group, Double> hopliteDelays = Map.of();
     private Map<Identifier, Double> itemDelays = Map.of();
     private List<TagDelay> tagDelays = List.of();
 
@@ -35,6 +37,7 @@ public final class ItemDelays {
             return;
         }
         Map<Identifier, Double> nextItems = new HashMap<>();
+        Map<HopliteItems.Group, Double> nextHopliteDelays = new EnumMap<>(HopliteItems.Group.class);
         List<TagDelay> nextTags = new ArrayList<>();
         for (String raw : entries) {
             if (raw == null) {
@@ -45,7 +48,10 @@ public final class ItemDelays {
                 continue;
             }
             String trimmed = raw.trim();
-            if (trimmed.startsWith("#")) {
+            HopliteItems.Group group = HopliteItems.Group.fromEntry(trimmed);
+            if (group != null) {
+                nextHopliteDelays.putIfAbsent(group, seconds);
+            } else if (trimmed.startsWith("#")) {
                 Identifier id = Identifier.tryParse(trimmed.substring(1).trim());
                 if (id != null) {
                     nextTags.add(new TagDelay(TagKey.create(Registries.ITEM, id), seconds));
@@ -59,11 +65,18 @@ public final class ItemDelays {
         }
         this.lastEntries = List.copyOf(entries);
         this.lastDelays = Map.copyOf(delays);
+        this.hopliteDelays = nextHopliteDelays;
         this.itemDelays = nextItems;
         this.tagDelays = List.copyOf(nextTags);
     }
 
     public double delaySeconds(ItemStack stack, double fallback) {
+        if (!hopliteDelays.isEmpty()) {
+            Double hopliteDelay = hopliteDelays.get(HopliteItems.groupOf(stack));
+            if (hopliteDelay != null) {
+                return hopliteDelay;
+            }
+        }
         Double exact = itemDelays.get(BuiltInRegistries.ITEM.getKey(stack.getItem()));
         if (exact != null) {
             return exact;

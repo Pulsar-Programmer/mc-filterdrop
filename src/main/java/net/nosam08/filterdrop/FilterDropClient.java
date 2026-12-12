@@ -12,13 +12,18 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.nosam08.filterdrop.config.FilterDropConfig;
+import net.nosam08.filterdrop.mixin.AbstractContainerScreenAccessor;
 import net.nosam08.filterdrop.mixin.RecipeBookAccessor;
 import net.nosam08.filterdrop.mixin.RecipeBookScreenAccessor;
 import org.slf4j.Logger;
@@ -41,8 +46,14 @@ public class FilterDropClient implements ClientModInitializer {
         "key.category.filterdrop.main"
     );
 
-    public static final WLKeyMapping HOLD_PRIORITY_KEY = WLKeyMapping.create(
-        "key.filterdrop.hold_priority",
+    public static final WLKeyMapping NEXT_SAVE_KEY = WLKeyMapping.create(
+        "key.filterdrop.next_save",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
+    );
+
+    public static final WLKeyMapping PREVIOUS_SAVE_KEY = WLKeyMapping.create(
+        "key.filterdrop.previous_save",
         InputConstants.UNKNOWN.getValue(),
         "key.category.filterdrop.main"
     );
@@ -59,6 +70,18 @@ public class FilterDropClient implements ClientModInitializer {
         "key.category.filterdrop.main"
     );
 
+    public static final WLKeyMapping DROP_DUPLICATES_KEY = WLKeyMapping.createLocal(
+        "key.filterdrop.drop_duplicates",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
+    );
+
+    public static final WLKeyMapping ADD_HOVERED_ITEM_KEY = WLKeyMapping.createLocal(
+        "key.filterdrop.add_hovered_item",
+        InputConstants.UNKNOWN.getValue(),
+        "key.category.filterdrop.main"
+    );
+
     private static Config walksyConfig;
     private static final DropController DROP_CONTROLLER = new DropController();
 
@@ -67,30 +90,75 @@ public class FilterDropClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onClientTick);
         WalksyLibEvents.KEY_INPUT.register((key, action, scancode, modifiers) -> {
             if (action == InputConstants.PRESS) {
-                onFilterInventoryKey(InputConstants.getKey(new KeyEvent(key, scancode, modifiers)), true);
+                onInventoryActionKey(InputConstants.getKey(new KeyEvent(key, scancode, modifiers)), true);
             }
         });
         WalksyLibEvents.MOUSE_BUTTON_INPUT.register((button, action, modifiers) -> {
             if (action == InputConstants.PRESS) {
-                onFilterInventoryKey(InputConstants.Type.MOUSE.getOrCreate(button), false);
+                onInventoryActionKey(InputConstants.Type.MOUSE.getOrCreate(button), false);
             }
         });
         LOGGER.info("FilterDrop initialized.");
     }
 
-    private static void onFilterInventoryKey(InputConstants.Key key, boolean keyboard) {
-        if (FILTER_INVENTORY_KEY.isUnbound() || !FILTER_INVENTORY_KEY.currentKey().equals(key)) {
+    private static void onInventoryActionKey(InputConstants.Key key, boolean keyboard) {
+        boolean filter = isBoundTo(FILTER_INVENTORY_KEY, key);
+        boolean duplicates = isBoundTo(DROP_DUPLICATES_KEY, key);
+        boolean addHoveredItem = isBoundTo(ADD_HOVERED_ITEM_KEY, key);
+        if (!filter && !duplicates && !addHoveredItem) {
             return;
         }
         Minecraft client = Minecraft.getInstance();
         Screen screen = client.screen;
-        if (client.getOverlay() != null || (screen != null && !(screen instanceof InventoryScreen))) {
+        if (client.getOverlay() != null) {
             return;
         }
         if (keyboard && screen instanceof InventoryScreen inventory && isRecipeSearchFocused(inventory)) {
             return;
         }
-        filterInventory(client);
+        if (addHoveredItem && screen instanceof AbstractContainerScreen<?> container) {
+            double mouseX = client.mouseHandler.getScaledXPos(client.getWindow());
+            double mouseY = client.mouseHandler.getScaledYPos(client.getWindow());
+            Slot slot = ((AbstractContainerScreenAccessor) container).filterdrop$getHoveredSlot(mouseX, mouseY);
+            addHoveredItem(client, slot);
+        }
+        if (screen != null && !(screen instanceof InventoryScreen)) {
+            return;
+        }
+        if (filter) {
+            filterInventory(client);
+        }
+        if (duplicates) {
+            dropDuplicates(client);
+        }
+    }
+
+    private static void addHoveredItem(Minecraft client, Slot slot) {
+        if (client.player == null || slot == null || !slot.hasItem()) {
+            return;
+        }
+        String save = CONFIG.activeSave();
+        if (save == null) {
+            client.player.displayClientMessage(Component.translatable("message.filterdrop.no_list_saves"), true);
+            return;
+        }
+        ItemStack stack = slot.getItem();
+        Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        var entries = CONFIG.saveEntries(save);
+        if (entries.stream().anyMatch(entry -> entry != null && itemId.equals(Identifier.tryParse(entry.trim())))) {
+            client.player.displayClientMessage(Component.translatable(
+                "message.filterdrop.item_already_listed", stack.getHoverName(), save), true);
+            return;
+        }
+        entries.add(itemId.toString());
+        if (walksyConfig != null) {
+            walksyConfig.saveAndNotify();
+        }
+        client.player.displayClientMessage(Component.translatable("message.filterdrop.item_added", stack.getHoverName(), save), true);
+    }
+
+    private static boolean isBoundTo(WLKeyMapping mapping, InputConstants.Key key) {
+        return !mapping.isUnbound() && mapping.currentKey().equals(key);
     }
 
     private static boolean isRecipeSearchFocused(InventoryScreen screen) {
@@ -120,8 +188,13 @@ public class FilterDropClient implements ClientModInitializer {
                 WLClient.setScreen(new ShortcutConfigScreen(WLClient.screen()));
             }
         }
-        boolean priorityHeld = isPriorityHeld();
-        DROP_CONTROLLER.onClientTick(client, priorityHeld, !priorityHeld && HOLD_BYPASS_KEY.isHeld());
+        while (NEXT_SAVE_KEY.consumeClick()) {
+            cycleSave(client, 1);
+        }
+        while (PREVIOUS_SAVE_KEY.consumeClick()) {
+            cycleSave(client, -1);
+        }
+        DROP_CONTROLLER.onClientTick(client, HOLD_BYPASS_KEY.isHeld());
     }
 
     private static final class ShortcutConfigScreen extends WalksyLibPanelScreen {
@@ -156,17 +229,28 @@ public class FilterDropClient implements ClientModInitializer {
         }
     }
 
-    private static boolean isPriorityHeld() {
-        return CONFIG.priorityEnabled && HOLD_PRIORITY_KEY.isHeld();
+    private static void cycleSave(Minecraft client, int direction) {
+        String save = CONFIG.cycleSave(direction);
+        if (save != null && walksyConfig != null) {
+            walksyConfig.saveAndNotify();
+        }
+        if (client.player != null) {
+            client.player.displayClientMessage(Component.literal(save == null
+                ? "FilterDrop: No list saves"
+                : "FilterDrop: " + save + " (" + CONFIG.saveMode(save) + ")"), true);
+        }
     }
 
     public static void onItemPickedUp(Minecraft client, ItemStack stack, int amount) {
-        boolean bypassHeld = !isPriorityHeld() && HOLD_BYPASS_KEY.isHeld();
-        DROP_CONTROLLER.onItemPickedUp(client.player, stack, amount, bypassHeld);
+        DROP_CONTROLLER.onItemPickedUp(client.player, stack, amount, HOLD_BYPASS_KEY.isHeld());
     }
 
     public static void filterInventory(Minecraft client) {
         DROP_CONTROLLER.filterInventory(client);
+    }
+
+    public static void dropDuplicates(Minecraft client) {
+        DROP_CONTROLLER.dropDuplicates(client);
     }
 
     public static Config getConfig() {

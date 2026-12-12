@@ -2,9 +2,17 @@
   "key.category.filterdrop.main": "FilterDrop",
   "key.filterdrop.toggle": "Toggle FilterDrop",
   "key.filterdrop.hold_bypass": "Hold to Bypass FilterDrop",
-  "key.filterdrop.hold_priority": "Hold to Switch Filter Lists",
+  "key.filterdrop.next_save": "Next List Save",
+  "key.filterdrop.previous_save": "Previous List Save",
   "key.filterdrop.open_config": "Open FilterDrop Config",
   "key.filterdrop.filter_inventory": "Filter Inventory",
+  "key.filterdrop.drop_duplicates": "Drop Duplicates",
+  "key.filterdrop.add_hovered_item": "Add Hovered Item to Active List",
+  "message.filterdrop.no_list_saves": "FilterDrop: No list saves",
+  "message.filterdrop.item_already_listed": "FilterDrop: %s is already listed in %s",
+  "message.filterdrop.item_added": "FilterDrop: Added %s to %s",
   "button.filterdrop.filter_inventory": "Filter Inventory",
-  "tooltip.filterdrop.filter_inventory": "Queue matching inventory and hotbar stacks for dropping."
+  "tooltip.filterdrop.filter_inventory": "Queue matching inventory and hotbar stacks for dropping.",
+  "button.filterdrop.drop_duplicates": "Drop Duplicates",
+  "tooltip.filterdrop.drop_duplicates": "Queue inventory and hotbar stacks that duplicate an item you carry, using the duplicate rules."
 }

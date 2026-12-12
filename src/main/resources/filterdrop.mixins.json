@@ -3,6 +3,7 @@
   "package": "net.nosam08.filterdrop.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "AbstractContainerScreenAccessor",
     "ClientPacketListenerMixin",
     "InventoryScreenMixin",
     "RecipeBookAccessor",
