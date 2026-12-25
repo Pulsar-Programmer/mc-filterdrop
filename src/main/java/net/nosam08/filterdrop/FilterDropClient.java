@@ -101,8 +101,8 @@ public class FilterDropClient implements ClientModInitializer {
     private static void onInventoryActionKey(InputConstants.Key key, boolean keyboard) {
         boolean filter = isBoundTo(FILTER_INVENTORY_KEY, key);
         boolean duplicates = isBoundTo(DROP_DUPLICATES_KEY, key);
-        boolean addHoveredItem = isBoundTo(ADD_HOVERED_ITEM_KEY, key);
-        if (!filter && !duplicates && !addHoveredItem) {
+        boolean toggleHoveredItem = isBoundTo(ADD_HOVERED_ITEM_KEY, key);
+        if (!filter && !duplicates && !toggleHoveredItem) {
             return;
         }
         Minecraft client = Minecraft.getInstance();
@@ -113,11 +113,11 @@ public class FilterDropClient implements ClientModInitializer {
         if (keyboard && screen != null && screen.children().stream().anyMatch(GuiEventListener::capturesInput)) {
             return;
         }
-        if (addHoveredItem && screen instanceof AbstractContainerScreen<?> container) {
+        if (toggleHoveredItem && screen instanceof AbstractContainerScreen<?> container) {
             double mouseX = client.mouseHandler.getScaledXPos(client.getWindow());
             double mouseY = client.mouseHandler.getScaledYPos(client.getWindow());
             Slot slot = ((AbstractContainerScreenAccessor) container).filterdrop$getHoveredSlot(mouseX, mouseY);
-            addHoveredItem(client, slot);
+            toggleHoveredItem(client, slot);
         }
         if (screen != null && !(screen instanceof InventoryScreen)) {
             return;
@@ -130,7 +130,7 @@ public class FilterDropClient implements ClientModInitializer {
         }
     }
 
-    private static void addHoveredItem(Minecraft client, Slot slot) {
+    private static void toggleHoveredItem(Minecraft client, Slot slot) {
         if (client.player == null || slot == null || !slot.hasItem()) {
             return;
         }
@@ -142,16 +142,16 @@ public class FilterDropClient implements ClientModInitializer {
         ItemStack stack = slot.getItem();
         Identifier itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         var entries = CONFIG.saveEntries(save);
-        if (entries.stream().anyMatch(entry -> entry != null && itemId.equals(Identifier.tryParse(entry.trim())))) {
-            client.player.sendOverlayMessage(Component.translatable(
-                "message.filterdrop.item_already_listed", stack.getHoverName(), save));
-            return;
+        boolean removed = entries.removeIf(entry -> entry != null && itemId.equals(Identifier.tryParse(entry.trim())));
+        if (!removed) {
+            entries.add(itemId.toString());
         }
-        entries.add(itemId.toString());
         if (walksyConfig != null) {
             walksyConfig.saveAndNotify();
         }
-        client.player.sendOverlayMessage(Component.translatable("message.filterdrop.item_added", stack.getHoverName(), save));
+        client.player.sendOverlayMessage(Component.translatable(
+            removed ? "message.filterdrop.item_removed" : "message.filterdrop.item_added",
+            stack.getHoverName(), save));
     }
 
     private static boolean isBoundTo(WLKeyMapping mapping, InputConstants.Key key) {
