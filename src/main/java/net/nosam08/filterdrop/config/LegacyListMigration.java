@@ -25,6 +25,10 @@ final class LegacyListMigration {
             return;
         }
 
+        // WalksyLib requests the config before loading it. Load the other settings now so the save
+        // below keeps them instead of writing defaults over them.
+        config.load();
+
         JsonObject general = options(categories, "General", "General");
         JsonObject regular = options(categories, "Filter List", "Filter List");
         JsonObject priority = options(categories, "Priority List", "Priority List");
