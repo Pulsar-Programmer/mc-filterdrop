@@ -1,3 +1,6 @@
+1.4.1+1.21.11
+- Change the hovered item hotkey to toggle the hovered item in or out of the active list save instead of only adding it.
+
 1.4.0+1.21.11
 - Add an optional hotkey to add the hovered item type from an inventory or container to the active whitelist or blacklist.
 - Replace the regular and Priority lists with list saves. Add as many saves as you need (Save 1, Save 2, ...), each with its own filter mode and items, and pick the active one in the List Saves tab.
